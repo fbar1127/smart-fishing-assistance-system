@@ -31,6 +31,7 @@ import com.isdayou.app.geo.ZoneAlerts
 import com.isdayou.app.geo.ZoneRepository
 import com.isdayou.app.map.MapScreen
 import com.isdayou.app.ml.FishClassifier
+import com.isdayou.app.sync.DownloadSync
 import com.isdayou.app.ui.IdentifyScreen
 import com.isdayou.app.ui.LibraryScreen
 import com.isdayou.app.ui.theme.IsdaYouTheme
@@ -49,9 +50,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             IsdaYouTheme { App(classifier, species, zones, initialTab = if (openMap) MAP_TAB else 0) }
         }
+        // Step 5a: refresh zones, species and advisories from Supabase once online. Offline, the cached data is used.
+        DownloadSync.start(applicationContext)
         // Keep the background zone alerts (Step 6a) in step with the cached zones.
         lifecycleScope.launch {
-            runCatching { zones.seedIfEmpty() }   // a bad zones.geojson is reported on the Map tab
+            runCatching { zones.seedBundled() }   // a bad zones.geojson is reported on the Map tab
             zones.zones.collect { runCatching { ZoneAlerts.register(applicationContext) } }
         }
     }

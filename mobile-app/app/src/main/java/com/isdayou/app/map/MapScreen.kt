@@ -53,6 +53,8 @@ import com.isdayou.app.geo.Zone
 import com.isdayou.app.geo.ZoneCheck
 import com.isdayou.app.geo.ZoneRepository
 import com.isdayou.app.geo.ZoneShape
+import com.isdayou.app.sync.SyncState
+import com.isdayou.app.sync.SyncStatus
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -60,7 +62,11 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Shown when there is no GPS fix yet. Approximate center of Laguna de Bay. */
 private val LAGUNA_DE_BAY = GeoPoint(14.35, 121.25)
@@ -79,7 +85,7 @@ fun MapScreen(repository: ZoneRepository) {
     val context = LocalContext.current
     var seedError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        runCatching { repository.seedIfEmpty() }.onFailure { seedError = "Could not load zones.geojson: ${it.message}" }
+        runCatching { repository.seedBundled() }.onFailure { seedError = "Could not load zones.geojson: ${it.message}" }
     }
     val zones by repository.zones.collectAsState(initial = emptyList())
     val shapes = remember(zones) { zones.map(::ZoneShape) }
@@ -110,6 +116,7 @@ fun MapScreen(repository: ZoneRepository) {
                 else -> inside.forEach { ZoneBanner(it) }
             }
             ZoneAlertsSetup()
+            LastUpdated()
         }
         Box(Modifier.weight(1f)) {
             ZoneMap(shapes, me, centerRequests)
@@ -120,6 +127,26 @@ fun MapScreen(repository: ZoneRepository) {
                 ) { Icon(Icons.Filled.LocationOn, contentDescription = "Center on my location") }
             }
         }
+    }
+}
+
+/** "Last updated: <time>" of the Step 5a download sync. The zones above come from Room, online or not. */
+@Composable
+private fun LastUpdated() {
+    val context = LocalContext.current
+    val sync by remember { SyncStatus.observe(context) }.collectAsState(initial = SyncState(null, null))
+    val time = sync.lastSuccessMillis?.let {
+        DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a", Locale.getDefault())
+            .format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
+    }
+    Text(
+        "Last updated: ${time ?: "not yet (using built-in zones)"}",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    sync.lastError?.let {
+        Text("Could not refresh: $it. Showing saved data.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
