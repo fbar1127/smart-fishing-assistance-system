@@ -1,0 +1,27 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "TEST — Troy test area",
+        "zoneType": "fish_sanctuary",
+        "authority": "TEST",
+        "ruleText": "Test zone: fishing is not allowed inside this area.",
+        "isActive": true
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [124.01347424768295, 10.311431504970145],
+            [124.0157143048836, 10.311431504970145],
+            [124.0157143048836, 10.310285090588778],
+            [124.01347424768295, 10.310285090588778],
+            [124.01347424768295, 10.311431504970145]
+          ]
+        ]
+      }
+    }
+  ]
+}

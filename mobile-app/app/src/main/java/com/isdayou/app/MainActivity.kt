@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.isdayou.app.data.SpeciesRepository
+import com.isdayou.app.geo.ZoneRepository
+import com.isdayou.app.map.MapScreen
 import com.isdayou.app.ml.FishClassifier
 import com.isdayou.app.ui.IdentifyScreen
 import com.isdayou.app.ui.LibraryScreen
@@ -36,11 +38,12 @@ class MainActivity : ComponentActivity() {
     // Loaded once. If a file is missing, the error is shown on screen instead of crashing.
     private val classifier: Result<FishClassifier> by lazy { runCatching { FishClassifier(this) } }
     private val species: Result<SpeciesRepository> by lazy { runCatching { SpeciesRepository(this) } }
+    private val zones: ZoneRepository by lazy { ZoneRepository(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            IsdaYouTheme { App(classifier, species) }
+            IsdaYouTheme { App(classifier, species, zones) }
         }
     }
 
@@ -60,7 +63,7 @@ private val tabs = listOf(
 )
 
 @Composable
-private fun App(classifier: Result<FishClassifier>, species: Result<SpeciesRepository>) {
+private fun App(classifier: Result<FishClassifier>, species: Result<SpeciesRepository>, zones: ZoneRepository) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
         bottomBar = {
@@ -80,7 +83,7 @@ private fun App(classifier: Result<FishClassifier>, species: Result<SpeciesRepos
             when (selected) {
                 0 -> IdentifyScreen(classifier, species.getOrNull())
                 1 -> LibraryScreen(species)
-                2 -> ComingSoon("Map and restricted-zone check — Step 3")
+                2 -> MapScreen(zones)
                 else -> ComingSoon("Catch and identification log — Step 4")
             }
         }
