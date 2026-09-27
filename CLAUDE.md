@@ -19,7 +19,7 @@ If code and manuscript disagree, stop and ask the user before changing either.
 4. **labels.txt order is fixed** (0 = Bangus … 30 = Tilapia) and equals `species.json` `index` and the `species.id` in Supabase.
 5. **Zone checks run offline** against polygons cached in Room, using `geo/PointInPolygon`. Internet is only for refreshing data.
 6. **Android Geofencing API = trigger only** (circles, max 100 per app). The decision is always the point-in-polygon check.
-7. **minSdk 28** (Android 9). Target phone for testing: Infinix Zero 30 5G (Troy's).
+7. **minSdk 28** (Android 9). Target phone for testing: Redmi 15 5G (Troy's).
 8. **Uploads need consent** (MLR-016). Nothing leaves the phone unless the user turned sharing on.
 9. **No secrets in Git.** The Supabase URL and anon key go in `mobile-app/local.properties` (ignored), read via BuildConfig.
 10. Do not invent zone boundaries, regulations or species facts. Use only data the team provides with a source.
