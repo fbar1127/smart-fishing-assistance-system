@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -24,15 +25,22 @@ abstract class ZoneDatabase : RoomDatabase() {
 }
 
 class ZoneRepository(private val context: Context) {
-    private val dao = ZoneDatabase.get(context).zones()
+    private val db = ZoneDatabase.get(context)
+    private val dao = db.zones()
 
     val zones: Flow<List<Zone>> = dao.observeAll()
 
-    /** First run: copy the bundled assets/zones.geojson into Room, so the check works before any sync. */
-    suspend fun seedIfEmpty() = withContext(Dispatchers.IO) {
-        if (dao.count() == 0) {
-            val text = context.assets.open("zones.geojson").bufferedReader().use { it.readText() }
-            dao.upsertAll(GeoJson.zones(text))
+    /**
+     * Copies the bundled assets/zones.geojson into Room, so the check works before any sync.
+     * Bundled zones carry the same id as their Supabase row, so the sync updates them instead of adding a copy.
+     * Older installs stored them as "bundled-N"; those rows are removed here so the map never shows a zone twice.
+     */
+    suspend fun seedBundled() = withContext(Dispatchers.IO) {
+        val text = context.assets.open("zones.geojson").bufferedReader().use { it.readText() }
+        val bundled = GeoJson.zones(text)
+        db.withTransaction {
+            dao.deleteOldPlaceholders(bundled.map { it.id })
+            dao.insertMissing(bundled)
         }
     }
 }

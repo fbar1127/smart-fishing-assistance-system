@@ -2,6 +2,8 @@ package com.isdayou.app.geo
 
 import androidx.room.Dao
 import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
@@ -33,9 +35,14 @@ interface ZoneDao {
     @Query("SELECT * FROM zones")
     suspend fun all(): List<Zone>
 
-    @Query("SELECT COUNT(*) FROM zones")
-    suspend fun count(): Int
-
     @Upsert
     suspend fun upsertAll(zones: List<Zone>)
+
+    /** Adds bundled zones the phone does not have yet. A zone already downloaded by the sync is kept as it is. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(zones: List<Zone>)
+
+    /** Removes zones stored under a made-up "bundled-N" id that the bundled file no longer uses. */
+    @Query("DELETE FROM zones WHERE id LIKE 'bundled-%' AND id NOT IN (:keep)")
+    suspend fun deleteOldPlaceholders(keep: List<String>)
 }

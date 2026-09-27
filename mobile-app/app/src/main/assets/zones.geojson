@@ -4,6 +4,7 @@
     {
       "type": "Feature",
       "properties": {
+        "id": "87115f90-8df6-47b9-a857-6c0672cff3a9",
         "name": "TEST — Troy test area",
         "zoneType": "fish_sanctuary",
         "authority": "TEST",
