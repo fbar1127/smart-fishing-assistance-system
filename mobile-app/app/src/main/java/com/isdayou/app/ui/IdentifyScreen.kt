@@ -56,6 +56,7 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var blurScore by remember { mutableStateOf<Double?>(null) }   // set when the photo looks blurry (Step 6b)
+    var sharpness by remember { mutableStateOf<Double?>(null) }   // shown on every result to calibrate MIN_SHARPNESS
     var fromCamera by remember { mutableStateOf(true) }
 
     fun identify(model: FishClassifier, bmp: Bitmap) {
@@ -76,15 +77,16 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
             error = "Model not loaded: ${it.message}\nCopy species_classifier.tflite and labels.txt into app/src/main/assets."
             return
         }
-        busy = true; error = null; result = null; blurScore = null
+        busy = true; error = null; result = null; blurScore = null; sharpness = null
         scope.launch {
             try {
                 val bmp = withContext(Dispatchers.IO) { decode(context, uri) }
                 photo = bmp
                 // Blur check on a separate grayscale copy; the model still gets the original photo.
-                val sharpness = withContext(Dispatchers.Default) { BlurCheck.sharpness(bmp) }
-                if (sharpness < BlurCheck.MIN_SHARPNESS) {
-                    blurScore = sharpness
+                val score = withContext(Dispatchers.Default) { BlurCheck.sharpness(bmp) }
+                sharpness = score
+                if (score < BlurCheck.MIN_SHARPNESS) {
+                    blurScore = score
                     busy = false
                 } else {
                     identify(model, bmp)
@@ -150,12 +152,12 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
         }
         if (busy) CircularProgressIndicator()
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        result?.let { ResultCard(it, species) }
+        result?.let { ResultCard(it, species, sharpness) }
     }
 }
 
 @Composable
-private fun ResultCard(p: Prediction, species: SpeciesRepository?) {
+private fun ResultCard(p: Prediction, species: SpeciesRepository?, sharpness: Double?) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val primary = p.primary
@@ -182,6 +184,11 @@ private fun ResultCard(p: Prediction, species: SpeciesRepository?) {
             }
             Text("Identified on this phone in ${p.inferenceMs} ms (no internet needed)",
                 style = MaterialTheme.typography.bodySmall)
+            // Temporary, for calibrating the blur threshold (Step 6b). Remove before the demo.
+            sharpness?.let {
+                Text("Photo sharpness: %.0f (blur limit %.0f)".format(it, BlurCheck.MIN_SHARPNESS),
+                    style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
