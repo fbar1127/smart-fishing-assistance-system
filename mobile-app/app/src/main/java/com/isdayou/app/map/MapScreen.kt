@@ -1,0 +1,230 @@
+package com.isdayou.app.map
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Looper
+import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.isdayou.app.geo.LatLng
+import com.isdayou.app.geo.Zone
+import com.isdayou.app.geo.ZoneCheck
+import com.isdayou.app.geo.ZoneRepository
+import com.isdayou.app.geo.ZoneShape
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polygon
+import java.io.File
+import java.time.LocalDate
+
+/** Shown when there is no GPS fix yet. Approximate center of Laguna de Bay. */
+private val LAGUNA_DE_BAY = GeoPoint(14.35, 121.25)
+
+/** Ignore a cached last location older than this, so an old position never shows a wrong banner. */
+private const val MAX_LAST_LOCATION_AGE_MS = 2 * 60 * 1000L
+
+private val locationPermissions = arrayOf(
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION,
+)
+
+/** Map tab (Step 3, FR-014–016, NFR-010): zones from Room, the user's location, and the offline zone check. */
+@Composable
+fun MapScreen(repository: ZoneRepository) {
+    val context = LocalContext.current
+    var seedError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { repository.seedIfEmpty() }.onFailure { seedError = "Could not load zones.geojson: ${it.message}" }
+    }
+    val zones by repository.zones.collectAsState(initial = emptyList())
+    val shapes = remember(zones) { zones.map(::ZoneShape) }
+
+    var hasPermission by remember { mutableStateOf(hasLocationPermission(context)) }
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        hasPermission = hasLocationPermission(context)
+    }
+    LaunchedEffect(Unit) { if (!hasPermission) askPermission.launch(locationPermissions) }
+
+    var me by remember { mutableStateOf<LatLng?>(null) }
+    if (hasPermission) LocationUpdates { me = it }
+
+    val inside = me?.let { ZoneCheck.zonesAt(shapes, it, LocalDate.now()) } ?: emptyList()
+    var centerRequests by remember { mutableIntStateOf(0) }
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            seedError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            when {
+                !hasPermission -> {
+                    Text("Location is off for IsdaYou. The map works, but the zone check needs your location.")
+                    Button(onClick = { askPermission.launch(locationPermissions) }) { Text("Allow location") }
+                }
+                me == null -> Text("Finding your location… Make sure Location (GPS) is turned on.")
+                inside.isEmpty() -> Text("You are not inside any restricted zone.")
+                else -> inside.forEach { ZoneBanner(it) }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            ZoneMap(shapes, me, centerRequests)
+            if (me != null) {
+                SmallFloatingActionButton(
+                    onClick = { centerRequests++ },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                ) { Icon(Icons.Filled.LocationOn, contentDescription = "Center on my location") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZoneBanner(zone: Zone) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+        ),
+    ) {
+        Text("Inside: ${zone.name} — ${zone.ruleText}", Modifier.padding(12.dp), fontWeight = FontWeight.Bold)
+    }
+}
+
+/** osmdroid map with the zone polygons and a marker at the user's location. */
+@Composable
+private fun ZoneMap(shapes: List<ZoneShape>, me: LatLng?, centerRequests: Int) {
+    val context = LocalContext.current
+    val mapView = remember {
+        Configuration.getInstance().apply {
+            userAgentValue = context.packageName   // required by the OpenStreetMap tile servers
+            osmdroidBasePath = File(context.filesDir, "osmdroid")
+            osmdroidTileCache = File(context.cacheDir, "osmdroid/tiles")  // tiles seen online stay available offline
+        }
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            controller.setZoom(11.0)
+            controller.setCenter(LAGUNA_DE_BAY)
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onDetach()
+        }
+    }
+
+    // Center on the user at the first GPS fix, and again whenever the button is pressed.
+    LaunchedEffect(me != null, centerRequests) {
+        val p = me ?: return@LaunchedEffect
+        mapView.controller.setZoom(17.0)
+        mapView.controller.animateTo(GeoPoint(p.lat, p.lng))
+    }
+
+    AndroidView({ mapView }, Modifier.fillMaxSize()) { map ->
+        map.overlays.clear()
+        shapes.forEach { shape ->
+            shape.polygons.forEach { rings ->
+                map.overlays.add(Polygon(map).apply {
+                    points = rings.first().map { GeoPoint(it.lat, it.lng) }
+                    holes = rings.drop(1).map { ring -> ring.map { GeoPoint(it.lat, it.lng) } }
+                    title = shape.zone.name
+                    snippet = shape.zone.ruleText
+                    val active = ZoneCheck.isActiveOn(shape.zone, LocalDate.now())
+                    fillPaint.color = if (active) 0x55D32F2F else 0x33808080
+                    outlinePaint.color = if (active) 0xFFD32F2F.toInt() else 0xFF808080.toInt()
+                    outlinePaint.strokeWidth = 4f
+                })
+            }
+        }
+        me?.let {
+            map.overlays.add(Marker(map).apply {
+                position = GeoPoint(it.lat, it.lng)
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                title = "You are here"
+            })
+        }
+        map.invalidate()
+    }
+}
+
+/** Fused Location Provider updates while the Map tab is open. GPS works without internet. */
+@SuppressLint("MissingPermission")  // only called after the permission check
+@Composable
+private fun LocationUpdates(onLocation: (LatLng) -> Unit) {
+    val context = LocalContext.current
+    val latest by rememberUpdatedState(onLocation)
+    DisposableEffect(Unit) {
+        val client = LocationServices.getFusedLocationProviderClient(context)
+        client.lastLocation.addOnSuccessListener { loc ->
+            val ageMs = loc?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000 }
+            if (loc != null && ageMs != null && ageMs < MAX_LAST_LOCATION_AGE_MS) latest(LatLng(loc.latitude, loc.longitude))
+        }
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                result.lastLocation?.let { latest(LatLng(it.latitude, it.longitude)) }
+            }
+        }
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3_000L).build()
+        client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        onDispose { client.removeLocationUpdates(callback) }
+    }
+}
+
+private fun hasLocationPermission(context: Context) = locationPermissions.any {
+    ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+}
