@@ -1,7 +1,7 @@
 # IsdaYou — Two-Person Build Plan (26 Sep → 20 Oct 2026)
 
 **Builders:** Troy (main PC: i5-12th gen, 16 GB, Android Studio) and Diana (laptop, 16 GB).
-**Test phone:** Troy's Infinix Zero 30 5G (USB debugging). **Research/content:** Jake and Franc.
+**Test phone:** Troy's Redmi 15 5G (USB debugging). **Research/content:** Jake and Franc.
 **Rule of thumb:** always keep a version that runs. Each step ends with a working app on the phone and a commit.
 
 ## Big decisions (and why)

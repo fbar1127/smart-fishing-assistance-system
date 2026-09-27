@@ -121,6 +121,10 @@ private fun ResultCard(p: Prediction, species: SpeciesRepository?) {
                 Text("Not sure", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Best guess: ${p.top.label} (${pct(p.top.probability)}). Try a clearer photo: side view, good light, no blur.")
             }
+            // p.top is the primary result when confident, and the best guess otherwise.
+            if (p.top.label in SNAKEHEAD_LABELS) {
+                Text(SNAKEHEAD_NOTE, style = MaterialTheme.typography.bodySmall)
+            }
             if (p.alternatives.isNotEmpty()) {
                 Text("Other possible species:", fontWeight = FontWeight.SemiBold)
                 p.alternatives.forEach { Text("• ${it.label} — ${pct(it.probability)}") }
@@ -140,6 +144,10 @@ private fun AdvisoryBanner(type: String, text: String) {
         }
     }
 }
+
+private val SNAKEHEAD_LABELS = setOf("Mudfish", "Snakehead")
+private const val SNAKEHEAD_NOTE = "Note: Mudfish (dalag, Channa striata) is itself a snakehead. " +
+    "The app may mix up Mudfish and Snakehead, so check the fish's local name."
 
 private fun pct(x: Float) = "%.0f%%".format(x * 100)
 
