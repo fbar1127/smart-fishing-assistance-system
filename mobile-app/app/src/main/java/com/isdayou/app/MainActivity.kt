@@ -25,13 +25,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import com.isdayou.app.data.SpeciesRepository
+import com.isdayou.app.geo.ZoneAlerts
 import com.isdayou.app.geo.ZoneRepository
 import com.isdayou.app.map.MapScreen
 import com.isdayou.app.ml.FishClassifier
 import com.isdayou.app.ui.IdentifyScreen
 import com.isdayou.app.ui.LibraryScreen
 import com.isdayou.app.ui.theme.IsdaYouTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -42,8 +45,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val openMap = intent.getBooleanExtra(ZoneAlerts.EXTRA_OPEN_MAP, false)   // tapped a zone alert
         setContent {
-            IsdaYouTheme { App(classifier, species, zones) }
+            IsdaYouTheme { App(classifier, species, zones, initialTab = if (openMap) MAP_TAB else 0) }
+        }
+        // Keep the background zone alerts (Step 6a) in step with the cached zones.
+        lifecycleScope.launch {
+            runCatching { zones.seedIfEmpty() }   // a bad zones.geojson is reported on the Map tab
+            zones.zones.collect { runCatching { ZoneAlerts.register(applicationContext) } }
         }
     }
 
@@ -55,6 +64,8 @@ class MainActivity : ComponentActivity() {
 
 private data class Tab(val title: String, val icon: ImageVector)
 
+private const val MAP_TAB = 2
+
 private val tabs = listOf(
     Tab("Identify", Icons.Filled.Search),
     Tab("Library", Icons.Filled.List),
@@ -63,8 +74,8 @@ private val tabs = listOf(
 )
 
 @Composable
-private fun App(classifier: Result<FishClassifier>, species: Result<SpeciesRepository>, zones: ZoneRepository) {
-    var selected by rememberSaveable { mutableIntStateOf(0) }
+private fun App(classifier: Result<FishClassifier>, species: Result<SpeciesRepository>, zones: ZoneRepository, initialTab: Int) {
+    var selected by rememberSaveable { mutableIntStateOf(initialTab) }
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -83,7 +94,7 @@ private fun App(classifier: Result<FishClassifier>, species: Result<SpeciesRepos
             when (selected) {
                 0 -> IdentifyScreen(classifier, species.getOrNull())
                 1 -> LibraryScreen(species)
-                2 -> MapScreen(zones)
+                MAP_TAB -> MapScreen(zones)
                 else -> ComingSoon("Catch and identification log — Step 4")
             }
         }

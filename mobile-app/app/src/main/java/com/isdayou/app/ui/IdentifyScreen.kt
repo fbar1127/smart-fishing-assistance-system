@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.isdayou.app.data.SpeciesRepository
+import com.isdayou.app.ml.BlurCheck
 import com.isdayou.app.ml.FishClassifier
 import com.isdayou.app.ml.Prediction
 import kotlinx.coroutines.Dispatchers
@@ -52,21 +55,42 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
     var result by remember { mutableStateOf<Prediction?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var blurScore by remember { mutableStateOf<Double?>(null) }   // set when the photo looks blurry (Step 6b)
+    var fromCamera by remember { mutableStateOf(true) }
+
+    fun identify(model: FishClassifier, bmp: Bitmap) {
+        busy = true
+        scope.launch {
+            try {
+                result = withContext(Dispatchers.Default) { model.classify(bmp) }
+            } catch (e: Exception) {
+                error = "Could not identify the photo: ${e.message}"
+            } finally {
+                busy = false
+            }
+        }
+    }
 
     fun analyze(uri: Uri) {
         val model = classifier.getOrElse {
             error = "Model not loaded: ${it.message}\nCopy species_classifier.tflite and labels.txt into app/src/main/assets."
             return
         }
-        busy = true; error = null; result = null
+        busy = true; error = null; result = null; blurScore = null
         scope.launch {
             try {
                 val bmp = withContext(Dispatchers.IO) { decode(context, uri) }
                 photo = bmp
-                result = withContext(Dispatchers.Default) { model.classify(bmp) }
+                // Blur check on a separate grayscale copy; the model still gets the original photo.
+                val sharpness = withContext(Dispatchers.Default) { BlurCheck.sharpness(bmp) }
+                if (sharpness < BlurCheck.MIN_SHARPNESS) {
+                    blurScore = sharpness
+                    busy = false
+                } else {
+                    identify(model, bmp)
+                }
             } catch (e: Exception) {
                 error = "Could not read the photo: ${e.message}"
-            } finally {
                 busy = false
             }
         }
@@ -79,6 +103,36 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) analyze(uri)
     }
+    fun openCamera() { fromCamera = true; takePicture.launch(cameraUri) }
+    fun openGallery() {
+        fromCamera = false
+        pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    blurScore?.let { score ->
+        AlertDialog(
+            onDismissRequest = { blurScore = null },
+            title = { Text("Photo looks blurry") },
+            text = {
+                Text("Blurry photos are identified less accurately. Hold the phone steady, use good light, " +
+                    "and tap the fish on the screen to focus.\n\nSharpness: %.0f (needs at least %.0f)"
+                        .format(score, BlurCheck.MIN_SHARPNESS))
+            },
+            confirmButton = {
+                Button(onClick = { blurScore = null; if (fromCamera) openCamera() else openGallery() }) {
+                    Text(if (fromCamera) "Retake photo" else "Choose another")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    blurScore = null
+                    val model = classifier.getOrNull()
+                    val bmp = photo
+                    if (model != null && bmp != null) identify(model, bmp)
+                }) { Text("Continue anyway") }
+            },
+        )
+    }
 
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -87,11 +141,8 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
         Text("Identify a fish", style = MaterialTheme.typography.headlineSmall)
         Text("Photograph one fish, side view, filling most of the frame.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { takePicture.launch(cameraUri) }, enabled = !busy) { Text("Take photo") }
-            OutlinedButton(
-                onClick = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                enabled = !busy,
-            ) { Text("From gallery") }
+            Button(onClick = { openCamera() }, enabled = !busy) { Text("Take photo") }
+            OutlinedButton(onClick = { openGallery() }, enabled = !busy) { Text("From gallery") }
         }
         photo?.let {
             Image(it.asImageBitmap(), contentDescription = "Selected photo",
