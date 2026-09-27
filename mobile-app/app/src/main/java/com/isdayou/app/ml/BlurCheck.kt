@@ -12,9 +12,11 @@ object BlurCheck {
 
     /**
      * Below this Laplacian variance the photo counts as blurry.
-     * PROVISIONAL: not from the manuscript. Calibrate on the phone with sharp and blurry photos, then record the value.
+     * Calibrated on the Redmi 15 5G (27 Sep 2026): camera photos of 10 species shown on a screen.
+     * Sharp: 529–2296 (10 photos). Blurry, phone shaken: 97–366 (11 photos). 450 lies in the gap.
+     * Small sample; re-check with real fish before the manuscript is final (Section 11.6).
      */
-    const val MIN_SHARPNESS = 100.0
+    const val MIN_SHARPNESS = 450.0
 
     fun sharpness(photo: Bitmap): Double {
         val small = Bitmap.createScaledBitmap(photo, SIZE, SIZE, true)
