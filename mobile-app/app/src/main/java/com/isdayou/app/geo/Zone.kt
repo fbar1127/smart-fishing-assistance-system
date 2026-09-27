@@ -30,6 +30,9 @@ interface ZoneDao {
     @Query("SELECT * FROM zones ORDER BY name")
     fun observeAll(): Flow<List<Zone>>
 
+    @Query("SELECT * FROM zones")
+    suspend fun all(): List<Zone>
+
     @Query("SELECT COUNT(*) FROM zones")
     suspend fun count(): Int
 
