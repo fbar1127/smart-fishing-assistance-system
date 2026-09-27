@@ -77,7 +77,7 @@ Rules:
   For those two, write a short `advisoryText`, e.g. what fishers are advised to do when they catch one, **with a source** (LLDA/BFAR).
 - Every fact needs a `source` (FishBase, BFAR, LLDA, a textbook). Don't make anything up.
 - Keep the quotes, commas and brackets exactly like the example. VS Code underlines mistakes in red.
-- Mudfish may already be filled in by Troy. Pull first so you don't redo it.
+- For Mudfish (index 20) use scientificName "Channa striata" and localNames ["dalag", "haluan"], with the FishBase page for Channa striata as the source.
 
 **Check it in the app** (after Android Studio is installed): open the `mobile-app` folder, press ▶ on the emulator, open the **Library** tab, and search a local name.
 
