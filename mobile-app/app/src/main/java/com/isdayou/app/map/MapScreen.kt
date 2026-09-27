@@ -89,6 +89,7 @@ fun MapScreen(repository: ZoneRepository) {
         hasPermission = hasLocationPermission(context)
     }
     LaunchedEffect(Unit) { if (!hasPermission) askPermission.launch(locationPermissions) }
+    OnResume { hasPermission = hasLocationPermission(context) }   // e.g. changed in the Settings app
 
     var me by remember { mutableStateOf<LatLng?>(null) }
     if (hasPermission) LocationUpdates { me = it }
@@ -108,6 +109,7 @@ fun MapScreen(repository: ZoneRepository) {
                 inside.isEmpty() -> Text("You are not inside any restricted zone.")
                 else -> inside.forEach { ZoneBanner(it) }
             }
+            ZoneAlertsSetup()
         }
         Box(Modifier.weight(1f)) {
             ZoneMap(shapes, me, centerRequests)
