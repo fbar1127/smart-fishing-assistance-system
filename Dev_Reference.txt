@@ -1,3 +1,6 @@
+Manuscript Task
+- Copy and Paste Diana Chapters 1-7, Troy 8-14, Sotto 15-21, Jake 500 PHP invoice
+
 If you want complete feature lists, go to manuscript in scope section.
 
 Features:
