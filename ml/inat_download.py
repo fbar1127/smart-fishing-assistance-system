@@ -48,7 +48,7 @@ CLASSES = {
     "Goatfish":         ["Mullidae"],
     "Roundscad":        ["Decapterus"],
     "Flying Fish":      ["Exocoetidae"],
-    "Parrotfish":       ["Scaridae"],
+    "Parrotfish":       ["Scarus", "Chlorurus", "Hipposcarus"],   # iNaturalist files parrotfishes under Labridae, not "Scaridae"
     "Grouper":          ["Epinephelus"],
     "Cavalla":          ["Caranx"],
 }
