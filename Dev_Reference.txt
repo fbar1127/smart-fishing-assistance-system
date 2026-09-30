@@ -1,3 +1,6 @@
+Manuscript Task
+- Copy and Paste Diana Chapters 1-7, Troy 8-14, Sotto 15-21, Jake 500 PHP invoice
+
 If you want complete feature lists, go to manuscript in scope section.
 
 Features:
@@ -24,3 +27,7 @@ https://docs.google.com/document/d/1zTsYY7cbZiO8PZIeFErMFnuDyWwLyGFy1B7VS_1jmE0/
 
 Canva:
 https://www.canva.com/design/DAHUKPooZ2M/sAe8RLaAI5Xa_Pt8XThPuw/edit
+
+UseCase Diagram lvl 0:  https://cdn.phototourl.com/member/2026-09-30-8c0392fa-afb3-43ca-b243-157d92f62f75.png
+UseCase Diagram lvl 1: https://cdn.phototourl.com/member/2026-09-30-b7b75fc4-8e0f-4ff5-b142-3ead742baf64.png
+Class Diagram: https://cdn.phototourl.com/member/2026-09-30-947c3ec2-8eb3-4c17-beeb-b6538157262d.png
