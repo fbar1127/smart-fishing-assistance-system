@@ -22,6 +22,7 @@ Options:
     --keep 0.50         minimum "good photo" score to keep (higher = stricter)
     --reject 0.50       minimum score of one bad reason to reject
     --dry-run           write filter_report.csv but move nothing
+    --pile-ok NAME ...  classes where a pile of the same fish is normal (default Anchovies Sardines)
 CLIP is good at "underwater vs out of water" and "photo vs drawing", but it cannot check the
 SPECIES. Always look through the kept photos once, and through _review/.
 """
@@ -58,7 +59,7 @@ BAD = {
     "no_fish":    ["a photo with no fish in it", "a photo of a landscape", "a photo of a person's face"],
 }
 # For these classes a pile of the SAME small fish is normal, so "pile" is not a reason to reject.
-PILE_OK = {"Anchovies", "Sardines"}
+PILE_OK = {"Anchovies", "Sardines"}   # default; change with --pile-ok
 
 
 def as_tensor(out, kind):
@@ -88,6 +89,8 @@ def main():
     ap.add_argument("--reject", type=float, default=0.50)
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--pile-ok", nargs="*", default=sorted(PILE_OK),
+                    help="classes where a pile of the same fish is a normal photo (default: Anchovies Sardines)")
     a = ap.parse_args()
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -135,7 +138,7 @@ def main():
                 g = {n: 0.0 for n in names}
                 for gi, pi in zip(groups, p.tolist()):
                     g[gi] += pi
-                if cls in PILE_OK:                       # a pile counts as a good photo here
+                if cls in a.pile_ok:                       # a pile counts as a good photo here
                     g["good"] += g.pop("pile")
                     g["pile"] = 0.0
                 bad = {k: v for k, v in g.items() if k != "good"}
