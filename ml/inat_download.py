@@ -116,6 +116,32 @@ def save(url, path):
     return True
 
 
+def load_seen(src_path):
+    """URLs of every image downloaded before, including ones the team deleted,
+    so a re-run never downloads a rejected image again."""
+    seen = set()
+    if os.path.exists(src_path):
+        with open(src_path, newline="", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                seen.add(row.get("image_url", ""))
+    return seen
+
+
+def write_kept(out, src_path):
+    """sources_kept.csv = sources.csv without the images the team deleted (use this in the manuscript)."""
+    if not os.path.exists(src_path):
+        return 0
+    with open(src_path, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    kept = [r for r in rows if os.path.exists(os.path.join(out, r["class"], r["file"]))]
+    if rows:
+        with open(os.path.join(out, "sources_kept.csv"), "w", newline="", encoding="utf-8") as fh:
+            wr = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+            wr.writeheader()
+            wr.writerows(kept)
+    return len(kept)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True)
@@ -127,6 +153,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     src_path = os.path.join(a.out, "sources.csv")
     new = not os.path.exists(src_path)
+    done = load_seen(src_path)
     f = open(src_path, "a", newline="", encoding="utf-8")
     w = csv.writer(f)
     if new:
@@ -160,7 +187,7 @@ def main():
                 url = (p.get("url") or "").replace("square", "large")
                 name = f"inat{o['id']}_{hashlib.md5(url.encode()).hexdigest()[:8]}.jpg"
                 path = os.path.join(folder, name)
-                if not url or os.path.exists(path):
+                if not url or url in done or os.path.exists(path):
                     continue
                 if save(url, path):
                     have += 1
@@ -177,6 +204,7 @@ def main():
         summary.append((cls, have, added))
         print(f"   {cls}: {have} images ({added} new from iNaturalist)")
     f.close()
+    write_kept(a.out, src_path)
     print("\nSUMMARY  (class, total in folder, new from iNaturalist)")
     for s in summary:
         print(f"  {s[0]:18} {s[1]:5} {s[2]:5}")
