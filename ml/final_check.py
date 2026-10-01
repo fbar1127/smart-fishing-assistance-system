@@ -28,10 +28,16 @@ Colab — use a GPU (Runtime > Change runtime type > T4 GPU), on CPU this takes 
 Options:
     --only NAME ...       only these class folders (duplicates are still checked across all)
     --dup-dist 6          max difference (0-64) between two photo fingerprints to call them duplicates
-    --min-area 0.10       fish box smaller than this share of the photo = tiny
-    --min-fish 0.10       detector score below this = no fish found
-    --species-conf 0.50   BioCLIP must be at least this sure of ANOTHER class to flag wrong_species
-    --flag 0.60           CLIP score needed to flag partial / dirty
+    --min-area 0.05       fish box smaller than this share of the photo = tiny
+    --min-fish 0.05       detector score below this = no fish found
+    --species-conf 0.80   BioCLIP must be at least this sure of ANOTHER class ...
+    --own-max 0.05        ... AND give the folder's own class less than this, to flag wrong_species
+    --partial 0.80        CLIP score needed to flag partial
+    --dirty 0.90          CLIP score needed to flag dirty (spots/blotches on goatfish, grouper and
+                          tuna look like dirt to CLIP, so this is kept high)
+Look-alike pairs BioCLIP cannot separate (Big-eyed Scad/Roundscad, Small Tuna/skipjack,
+Anchovies or Sardines/sprats) are never flagged as wrong_species - the human check handles them.
+Defaults were tuned on the first dry run (Oct 1, 3,561 photos).
     --skip NAME ...       skip checks: dup detect species quality
 """
 import argparse
@@ -76,6 +82,10 @@ OTHERS = {
     "Herring/Sprat":    [("Spratelloides", "sprat"), ("Clupeidae", "herring")],
     "Barracuda":        [("Sphyraena", "barracuda")],
 }
+# (folder class, BioCLIP guess) pairs that look too alike for BioCLIP -> never flagged.
+LOOKALIKE = {("Big-eyed Scad", "Roundscad"), ("Roundscad", "Big-eyed Scad"),
+             ("Small Tuna", "Skipjack/Big tuna"), ("Anchovies", "Herring/Sprat"),
+             ("Sardines", "Herring/Sprat")}
 QUALITY = {
     "partial": ["a photo of only the head of a fish", "a photo of a fish cut in half",
                 "a photo of fish steaks or fish pieces", "a close-up photo of part of a fish"],
@@ -173,10 +183,12 @@ def main():
     ap.add_argument("--root", required=True)
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--dup-dist", type=int, default=6)
-    ap.add_argument("--min-area", type=float, default=0.10)
-    ap.add_argument("--min-fish", type=float, default=0.10)
-    ap.add_argument("--species-conf", type=float, default=0.50)
-    ap.add_argument("--flag", type=float, default=0.60)
+    ap.add_argument("--min-area", type=float, default=0.05)
+    ap.add_argument("--min-fish", type=float, default=0.05)
+    ap.add_argument("--species-conf", type=float, default=0.80)
+    ap.add_argument("--own-max", type=float, default=0.05)
+    ap.add_argument("--partial", type=float, default=0.80)
+    ap.add_argument("--dirty", type=float, default=0.90)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--skip", nargs="*", default=[])
     ap.add_argument("--dry-run", action="store_true")
@@ -271,7 +283,8 @@ def main():
                 top = max(g, key=g.get)
                 own = g[items[i][0]]
                 rows[i].update(own_species=f"{own:.3f}", best_species=top, best_p=f"{g[top]:.3f}")
-                if top != items[i][0] and g[top] >= a.species_conf:
+                if top != items[i][0] and (items[i][0], top) not in LOOKALIKE \
+                        and g[top] >= a.species_conf and own < a.own_max:
                     flags[i].append("wrong_species:" + top)
         del bm
 
@@ -304,8 +317,8 @@ def main():
                 for lab, v in zip(groups, p[k].tolist()):
                     g[lab] += v
                 rows[i].update(p_partial=f"{g['partial']:.3f}", p_dirty=f"{g['dirty']:.3f}")
-                for why in ("partial", "dirty"):
-                    if g[why] >= a.flag:
+                for why, limit in (("partial", a.partial), ("dirty", a.dirty)):
+                    if g[why] >= limit:
                         flags[i].append(why)
 
     # move + report
