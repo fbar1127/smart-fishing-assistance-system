@@ -50,6 +50,8 @@ object DownloadSync {
         ZoneRepository(context).seedBundled()   // bundled zones first, so the first sync never hides them
         val zones = ZoneDatabase.get(context).zones()
         val reference = ReferenceDatabase.get(context).reference()
+        // Step 9: Room version 2 added advisoryType and authority; download all advisories once to fill them in.
+        SyncStatus.resetOnce(context, "advisories", "step9")
 
         table(context, client, "zones_geojson") { zones.upsertAll(SupabaseRows.all(it, SupabaseRows::zone)) }
         table(context, client, "species") { reference.upsertSpecies(SupabaseRows.all(it, SupabaseRows::species)) }

@@ -43,6 +43,7 @@ import com.isdayou.app.data.SpeciesRepository
 import com.isdayou.app.ml.BlurCheck
 import com.isdayou.app.ml.FishClassifier
 import com.isdayou.app.ml.Prediction
+import com.isdayou.app.sync.Advisory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,6 +60,7 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
     var blurScore by remember { mutableStateOf<Double?>(null) }   // set when the photo looks blurry (Step 6b)
     var sharpness by remember { mutableStateOf<Double?>(null) }   // shown on every result to calibrate MIN_SHARPNESS
     var fromCamera by remember { mutableStateOf(true) }
+    val advisories = advisoriesInEffect()   // from Room, so they show offline too (Step 9)
 
     fun identify(model: FishClassifier, bmp: Bitmap) {
         busy = true
@@ -159,12 +161,12 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        result?.let { ResultCard(it, species, sharpness) }
+        result?.let { ResultCard(it, species, advisories, sharpness) }
     }
 }
 
 @Composable
-private fun ResultCard(p: Prediction, species: SpeciesRepository?, sharpness: Double?) {
+private fun ResultCard(p: Prediction, species: SpeciesRepository?, advisories: List<Advisory>, sharpness: Double?) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val primary = p.primary
@@ -179,6 +181,8 @@ private fun ResultCard(p: Prediction, species: SpeciesRepository?, sharpness: Do
                     if (info.localNames.isNotEmpty()) Text("Local names: ${info.localNames.joinToString()}")
                     if (info.scientificName.isNotBlank()) Text(info.scientificName, style = MaterialTheme.typography.bodySmall)
                     if (info.advisoryType != "none") AdvisoryBanner(info.advisoryType, info.advisoryText)
+                    // Admin advisories for this species, matched by its stable id (info.index), not the model index.
+                    Advisories.forSpecies(advisories, info.index).forEach { AdvisoryCard(it) }
                 }
             } else {
                 Text("Not sure", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)

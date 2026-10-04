@@ -67,6 +67,8 @@ object SupabaseRows {
         id = id,
         title = row.text("title") ?: "",
         body = row.text("body") ?: "",
+        advisoryType = row.text("advisory_type") ?: "general",   // added in Step 8c (admin_portal.sql)
+        authority = row.text("authority") ?: "",
         zoneId = row.text("zone_id"),
         speciesId = row.number("species_id"),
         validFrom = row.text("valid_from"),

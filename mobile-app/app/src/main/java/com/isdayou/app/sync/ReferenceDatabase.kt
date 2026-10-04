@@ -11,6 +11,8 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.isdayou.app.data.Species
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.encodeToString
@@ -39,7 +41,10 @@ data class SpeciesRow(
     )
 }
 
-/** A lake advisory downloaded from Supabase `advisories` (text notice, optionally about a zone or species). */
+/**
+ * A lake advisory downloaded from Supabase `advisories` (text notice, optionally about a zone or species).
+ * Admins manage them in the web portal (Step 8c). [speciesId] is the stable species id, never a model output index.
+ */
 @Entity(tableName = "advisories")
 data class Advisory(
     @PrimaryKey val id: String,
@@ -52,7 +57,16 @@ data class Advisory(
     val sourceUrl: String,
     val isActive: Boolean,
     val updatedAt: String,
+    val advisoryType: String = "general",   // closed_season | size_limit | gear_restriction | invasive_species | general
+    val authority: String = "",             // BFAR, LLDA, LGU ...
 )
+
+/**
+ * "In effect on :today": active, already started and not yet ended. A missing date means no limit on that side.
+ * Dates are yyyy-MM-dd text, so comparing them as text gives the same order as comparing the dates.
+ */
+const val ADVISORY_IN_EFFECT =
+    "isActive = 1 AND (validFrom IS NULL OR validFrom <= :today) AND (validTo IS NULL OR validTo >= :today)"
 
 @Dao
 interface ReferenceDao {
@@ -62,8 +76,9 @@ interface ReferenceDao {
     @Query("SELECT * FROM species ORDER BY id")
     fun observeSpecies(): Flow<List<SpeciesRow>>
 
-    @Query("SELECT * FROM advisories WHERE isActive = 1 ORDER BY updatedAt DESC")
-    fun observeAdvisories(): Flow<List<Advisory>>
+    /** Advisories in effect on [today] (yyyy-MM-dd), newest change first. Read from Room, so it works offline. */
+    @Query("SELECT * FROM advisories WHERE $ADVISORY_IN_EFFECT ORDER BY updatedAt DESC")
+    fun observeAdvisoriesInEffect(today: String): Flow<List<Advisory>>
 }
 
 class ListConverter {
@@ -75,7 +90,7 @@ class ListConverter {
  * Cache of the species and advisories downloaded by Step 5a. Zones are cached in [com.isdayou.app.geo.ZoneDatabase].
  * Empty until the first successful sync; until then the app uses the bundled assets.
  */
-@Database(entities = [SpeciesRow::class, Advisory::class], version = 1, exportSchema = false)
+@Database(entities = [SpeciesRow::class, Advisory::class], version = 2, exportSchema = false)
 @TypeConverters(ListConverter::class)
 abstract class ReferenceDatabase : RoomDatabase() {
     abstract fun reference(): ReferenceDao
@@ -83,8 +98,23 @@ abstract class ReferenceDatabase : RoomDatabase() {
     companion object {
         @Volatile private var instance: ReferenceDatabase? = null
 
+        /**
+         * Version 1 → 2 (Step 9): advisories get advisoryType and authority. Columns are only added, so the saved
+         * species and advisories stay on the phone. Old rows get the defaults until the sync downloads them again
+         * (see [SyncStatus.resetOnce]).
+         */
+        val MIGRATION_1_2_SQL = listOf(
+            "ALTER TABLE advisories ADD COLUMN advisoryType TEXT NOT NULL DEFAULT 'general'",
+            "ALTER TABLE advisories ADD COLUMN authority TEXT NOT NULL DEFAULT ''",
+        )
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_1_2_SQL.forEach(db::execSQL)
+        }
+
         fun get(context: Context): ReferenceDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, ReferenceDatabase::class.java, "reference.db")
+                .addMigrations(MIGRATION_1_2)   // never fallbackToDestructiveMigration: the cache must survive updates
                 .build().also { instance = it }
         }
     }
