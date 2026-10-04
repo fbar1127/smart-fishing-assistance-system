@@ -370,5 +370,216 @@
     "advisoryType": "none",
     "advisoryText": "",
     "source": ""
+  },
+  {
+    "index": 31,
+    "commonName": "Anchovies",
+    "scientificName": "Stolephorus spp.",
+    "localNames": [
+      "bali-bali (Visayan)",
+      "bolinao (Bikol)"
+    ],
+    "description": "Small, somewhat compressed fish with a slightly rounded belly and 0\u20135 small needle-like scutes in front of the pelvic fins; the tip of the upper jaw is pointed and reaches to or just past the rear edge of the preopercle.",
+    "habitat": "Schools in coastal waters and also enters brackish water, 0\u201350 m.",
+    "averageSize": "Max 11.2 cm SL (S. commersonnii)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Stolephorus-commersonnii.html ; https://www.fishbase.net.br/Country/CountrySpeciesSummary.php?c_code=608&id=566"
+  },
+  {
+    "index": 32,
+    "commonName": "Big-eyed Scad",
+    "scientificName": "Selar crumenophthalmus",
+    "localNames": [
+      "adlo (Surigaonon)",
+      "anduhaw (Surigaonon)",
+      "atulay (Bikol)"
+    ],
+    "description": "Spindle-shaped, side-flattened body with 9 dorsal spines and 24\u201327 dorsal soft rays, and 3 anal spines with 21\u201323 anal soft rays.",
+    "habitat": "Reef-associated; clear waters around islands and coastal waters, 0\u2013170 m (usually 2\u201310 m), in large compact schools.",
+    "averageSize": "Max 70 cm TL; matures at about 17.7 cm",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Selar-crumenophthalmus.html ; https://www.fishbase.net.br/Country/CountrySpeciesSummary.php?c_code=608&id=387"
+  },
+  {
+    "index": 33,
+    "commonName": "Cavalla",
+    "scientificName": "Caranx spp.",
+    "localNames": [
+      "bulubuktot (Tagalog)",
+      "bontok (Waray-waray)",
+      "bulatot (Surigaonon)"
+    ],
+    "description": "Large silvery-grey to black jack with a scaleless breast except for a small patch of scales in front of the pelvic fins; fish from coastal waters often have yellowish fins, brightest on the anal fin (C. ignobilis).",
+    "habitat": "Clear lagoons and seaward reefs, 10\u2013188 m; juveniles live in estuaries.",
+    "averageSize": "Common 100 cm TL; max 170 cm TL (C. ignobilis)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Caranx-ignobilis.html ; https://www.fishbase.net.br/Country/CountrySpeciesSummary.php?c_code=608&id=1895"
+  },
+  {
+    "index": 34,
+    "commonName": "Flying Fish",
+    "scientificName": "Exocoetidae (Cypselurus spp., Cheilopogon spp.)",
+    "localNames": [
+      "bangsi (Cebuano)"
+    ],
+    "description": "Can leap out of the water and glide long distances on its enlarged fins. Cheilopogon cyanopterus, for example, has a dark shiny blue back, silvery-white belly, bluish-black pectoral fins and a large black spot on the dorsal fin.",
+    "habitat": "Surface waters near the coast and in the open sea, 0\u201320 m.",
+    "averageSize": "Common 20 cm TL; max 27 cm TL (Cypselurus poecilopterus)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Cypselurus-poecilopterus.html ; https://www.fishbase.se/summary/Cheilopogon-cyanopterus.html"
+  },
+  {
+    "index": 35,
+    "commonName": "Goatfish",
+    "scientificName": "Mullidae (Parupeneus spp., Upeneus spp.)",
+    "localNames": [
+      "amarilis (Bikol)",
+      "agingoy (Bikol)"
+    ],
+    "description": "Has chin barbels. Parupeneus barberinus, for example, has a dark stripe from the upper lip through the eye and a black or red spot larger than the eye at the base of the tail.",
+    "habitat": "Sand patches and reef areas, 0\u2013100 m; feeds by day on small animals in the sand.",
+    "averageSize": "Common 30 cm TL; max 60 cm TL (P. barberinus)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Parupeneus-barberinus.html ; https://www.fishbase.net.br/Country/CountrySpeciesSummary.php?c_code=608&id=5987"
+  },
+  {
+    "index": 36,
+    "commonName": "Grouper",
+    "scientificName": "Epinephelus spp.",
+    "localNames": [
+      "abo-abo (Visayan)",
+      "alatan (Tagalog)"
+    ],
+    "description": "Epinephelus coioides, for example, is tan above fading to whitish below, covered in small brownish-orange to reddish-brown spots, with five faint dark bars and 3\u20134 blackish saddles on the back.",
+    "habitat": "Coastal reefs and brackish water over mud and rubble, 1\u2013100 m.",
+    "averageSize": "Max 120 cm TL; matures at about 41 cm (E. coioides)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Epinephelus-coioides.html ; https://www.fishbase.net.br/Country/CountrySpeciesSummary.php?c_code=608&id=6465"
+  },
+  {
+    "index": 37,
+    "commonName": "Mackerel",
+    "scientificName": "Rastrelliger kanagurta",
+    "localNames": [
+      "alumahan (Cebuano)",
+      "aloman (Cebuano)"
+    ],
+    "description": "Head longer than the body is deep, with a black spot on the body near the lower edge of the pectoral fin.",
+    "habitat": "Schools in coastal bays, harbours and deep lagoons, often in murky plankton-rich water, 20\u201390 m.",
+    "averageSize": "Common 25 cm; max 42 cm",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Rastrelliger-kanagurta.html ; https://www.fishbase.net.br/Country/CountrySpeciesSummary.php?c_code=608&id=111"
+  },
+  {
+    "index": 38,
+    "commonName": "Parrotfish",
+    "scientificName": "Scaridae (Scarus spp., Chlorurus spp.)",
+    "localNames": [
+      "mol-mol (Cebuano)",
+      "mulmol (Tagalog)",
+      "loro (Tagalog)"
+    ],
+    "description": "Jaw teeth fused into a parrot-like beak and large scales. Many change sex, and the brightly coloured terminal-phase males look different from the females.",
+    "habitat": "Tropical coral and lagoon reefs, where they scrape algae from dead coral.",
+    "averageSize": "Common 30 cm TL; max 75 cm TL (Scarus ghobban)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://fishbase.org/summary/FamilySummary.php?ID=364 ; https://www.fishbase.se/summary/Scarus-ghobban.html"
+  },
+  {
+    "index": 39,
+    "commonName": "Roundscad",
+    "scientificName": "Decapterus spp. (D. macrosoma, D. maruadsi)",
+    "localNames": [
+      "galunggong (Tagalog, Cebuano)",
+      "borot (Cebuano)"
+    ],
+    "description": "Slender, elongate scad, metallic blue on the back and silvery below, with a row of bony scutes along the rear lateral line.",
+    "habitat": "Schools in open water, 20\u2013214 m (usually 30\u201370 m).",
+    "averageSize": "Common 25 cm TL; max 35 cm TL (D. macrosoma)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Decapterus-macrosoma.html"
+  },
+  {
+    "index": 40,
+    "commonName": "Sardines",
+    "scientificName": "Sardinella spp. (e.g. S. lemuru, S. fimbriata)",
+    "localNames": [
+      "tamban (Cebuano, Tagalog)",
+      "tunsoy (Cebuano, Tagalog)"
+    ],
+    "description": "Small, elongate, nearly cylindrical silvery sardine. S. lemuru has a faint golden spot behind the gill opening, a faint golden line along the side and a black spot on the rear edge of the gill cover.",
+    "habitat": "Coastal waters at 15\u2013100 m, in large schools in sheltered bays and lagoons.",
+    "averageSize": "Common 20 cm SL; max 23 cm SL (S. lemuru)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Sardinella-lemuru.html"
+  },
+  {
+    "index": 41,
+    "commonName": "Siganid",
+    "scientificName": "Siganus spp. (e.g. S. fuscescens, S. guttatus, S. canaliculatus)",
+    "localNames": [
+      "danggit (Cebuano)",
+      "kitong (Cebuano)",
+      "samaral (Tagalog)"
+    ],
+    "description": "Rabbitfish with a compressed body and stout, venomous fin spines \u2014 handle with care. S. fuscescens is olive-green or brown above and silvery below; S. guttatus is dusky blue with a bright yellow spot near the end of the dorsal fin.",
+    "habitat": "Shallow coastal reefs, lagoons, seagrass flats and mangroves, 0\u201350 m, sometimes brackish water.",
+    "averageSize": "Common 25 cm TL; max 40 cm TL (S. fuscescens)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Siganus-fuscescens.html ; https://www.fishbase.se/summary/Siganus-guttatus.html"
+  },
+  {
+    "index": 42,
+    "commonName": "Small Tuna",
+    "scientificName": "Euthynnus affinis, Auxis spp.",
+    "localNames": [
+      "tulingan (Tagalog, Cebuano)"
+    ],
+    "description": "Robust, torpedo-shaped tuna with a very slender tail base and a strong keel on each side. Kawakawa is dark blue with stripes on the back and dark spots between the pectoral and pelvic fins.",
+    "habitat": "Open coastal waters near shore, 0\u2013200 m, in schools; juveniles enter bays and harbours.",
+    "averageSize": "Common 60 cm FL; max 100 cm FL (E. affinis)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Euthynnus-affinis.html ; https://www.fishbase.se/summary/Auxis-thazard.html"
+  },
+  {
+    "index": 43,
+    "commonName": "Snapper",
+    "scientificName": "Lutjanus spp. (e.g. L. argentimaculatus)",
+    "localNames": [
+      "maya-maya (Tagalog, Cebuano)",
+      "mangagat (Cebuano, Tagalog)"
+    ],
+    "description": "Moderately deep-bodied fish, greenish-brown to reddish above and silvery below, with 10 dorsal spines (L. argentimaculatus).",
+    "habitat": "Juveniles in mangrove estuaries; adults on coral reefs and deeper offshore water, 1\u2013120 m.",
+    "averageSize": "Common 80 cm TL; max 150 cm TL (L. argentimaculatus); size varies widely by species",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Lutjanus-argentimaculatus.html"
+  },
+  {
+    "index": 44,
+    "commonName": "Threadfin Bream",
+    "scientificName": "Nemipterus spp. (e.g. N. japonicus)",
+    "localNames": [
+      "bisugo (Tagalog, Cebuano)"
+    ],
+    "description": "Bream with very long pectoral fins reaching the start of the anal fin. N. japonicus has 11\u201312 pale golden-yellow stripes from behind the head to the tail base.",
+    "habitat": "Coastal waters over mud or sand, 5\u201380 m, usually in schools.",
+    "averageSize": "Common 25 cm TL; max 34 cm TL (N. japonicus)",
+    "advisoryType": "none",
+    "advisoryText": "",
+    "source": "FishBase: https://www.fishbase.se/summary/Nemipterus-japonicus.html"
   }
 ]
