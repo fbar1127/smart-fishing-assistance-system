@@ -122,10 +122,20 @@ The website uses only the publishable key from `web-admin/.env.local` (not in Gi
   Library shows the new names; then **airplane mode** → the new names are still there.
 - **8b — Zones map editor.** Draw/edit zone polygons on a map (OpenStreetMap), edit name/type/authority/rule/dates,
   set `is_active` (never delete: phones do not see deletions). Boundaries only from official maps with a source.
-- **8c — Advisories + dashboard.** Create/edit advisories (optional zone/species link, validity dates); dashboard with
-  counts of shared identifications and catch logs per species.
+- **8c — Advisories.** Create/edit advisories (optional zone/species link, validity dates). The dashboard planned here
+  (counts of shared identifications and catch logs per species) moved to 8e.
 - **8d — Deploy to Vercel.** Import the repo, root directory `web-admin`, set the two `VITE_` variables in Vercel,
   add the Vercel URL in Supabase → Authentication → URL Configuration.
+- **8e — Dashboard (built by Troy).** Read-only overview of the logs fishers chose to share (MLR-016): filters (date
+  range, species, "Hide TEST data"), summary cards, catches per species and per day, catches inside restricted zones,
+  a map of ~1 km grid cells (a cell shows only with ≥ 3 catches from ≥ 2 phones), and a model check ("Not sure" rate
+  and average confidence per week and per species). All counting is done in Supabase by `admin_dashboard()` in
+  `backend/supabase/dashboard.sql` (checks `is_admin()`, returns counts only). That script also removes the admins'
+  direct read access to `identifications` / `catch_logs`, so no browser gets a `device_id` or an exact location.
+  **Test:** run `dashboard.sql`; Dashboard with no shared logs shows "No shared logs yet"; share a few catches from the
+  phone (one inside a zone) → they appear in the cards, charts and restricted-zones table; with one phone the map
+  shows no cells (privacy rule, not a bug); a non-admin cannot call `admin_dashboard` and nobody can read the log
+  tables through the API.
 
 Manuscript: the admin console description (and 14.1 deployment stack) must be updated from "Supabase dashboard" to this portal.
 
