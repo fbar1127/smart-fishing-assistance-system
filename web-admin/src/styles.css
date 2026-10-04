@@ -89,3 +89,38 @@ tbody tr.selected { background: #dceef5; }
   .split { grid-template-columns: 1fr; }
   .editor { position: static; }
 }
+
+/* Zones page */
+.zones-layout { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; align-items: start; }
+.map-card { padding: 0; overflow: hidden; }
+.zone-map { height: calc(100vh - 110px); min-height: 420px; width: 100%; }
+.zone-panel { max-height: calc(100vh - 110px); overflow: auto; }
+.zone-panel .table-wrap { max-height: none; }
+.toolbar { display: flex; gap: 8px; margin-bottom: 8px; }
+.toolbar select { margin: 0; flex: 1; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hint { margin: -6px 0 12px; }
+.note { margin: 12px 0 0; padding: 10px 12px; border-radius: 6px; background: #f1f5f9; color: var(--muted); }
+.shape-box { border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+.shape-box p { margin: 0 0 8px; }
+.actions { flex-wrap: wrap; }
+.msg.warn { background: #fff7e6; color: #92400e; }
+.tag.green { background: var(--success-bg); color: var(--success); }
+.tag.grey { background: #eef2f6; color: var(--muted); }
+button.danger { background: var(--error); }
+button.danger:hover:not(:disabled) { background: #8f1c13; }
+button.link { background: none; color: var(--primary); padding: 0; margin-bottom: 8px; font-weight: 500; }
+button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
+.map-legend .leaflet-control { background: rgba(255, 255, 255, 0.9); padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; margin: 0 0 24px 10px; }
+.swatch { display: inline-block; width: 14px; height: 10px; margin: 0 4px 0 6px; vertical-align: middle; border: 2px solid; }
+.swatch.active { border-color: #c2410c; background: rgba(249, 115, 22, 0.35); }
+.swatch.inactive { border-color: #64748b; border-style: dashed; background: rgba(148, 163, 184, 0.2); }
+.swatch.editing { border-color: #0f6e8c; background: rgba(56, 189, 248, 0.4); }
+/* Leaflet sets its own input styles; keep ours off the map */
+.leaflet-container input { width: auto; display: inline; margin: 0; }
+
+@media (max-width: 1100px) {
+  .zones-layout { grid-template-columns: 1fr; }
+  .zone-map { height: 55vh; }
+  .zone-panel { max-height: none; }
+}
