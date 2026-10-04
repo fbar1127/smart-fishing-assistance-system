@@ -34,3 +34,8 @@ saved_model/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# ---------- Web admin (web-admin/) ----------
+node_modules/
+.env.local
+.env.*.local

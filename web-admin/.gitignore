@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# Supabase URL + publishable key for this PC (copy .env.example)
+.env.local
+.env.*.local
