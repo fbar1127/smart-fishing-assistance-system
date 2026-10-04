@@ -4,6 +4,7 @@ import { configError, explainError, supabase } from './supabase'
 import Login from './pages/Login'
 import Species from './pages/Species'
 import Zones from './pages/Zones'
+import Advisories from './pages/Advisories'
 import ComingSoon from './pages/ComingSoon'
 
 type Page = 'species' | 'zones' | 'advisories' | 'dashboard'
@@ -69,7 +70,7 @@ export default function App() {
         </div>
       </aside>
       <main className="content">
-        {page === 'species' ? <Species /> : page === 'zones' ? <Zones /> : <ComingSoon title={pages.find((p) => p.id === page)!.label} />}
+        {page === 'species' ? <Species /> : page === 'zones' ? <Zones /> : page === 'advisories' ? <Advisories /> : <ComingSoon title={pages.find((p) => p.id === page)!.label} />}
       </main>
     </div>
   )
