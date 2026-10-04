@@ -90,7 +90,27 @@ Also measure on the phone: average inference time over 20 photos and peak memory
 ## Step 7 — Optional, only if Steps 1–6 are done by 16 Oct
 - A small Python script that fetches LLDA/BFAR advisory pages and inserts new text advisories into Supabase for an admin to approve.
 - Filipino/Tagalog UI strings.
-- A simple React admin page (otherwise the Supabase dashboard is the admin console).
+- A simple React admin page (otherwise the Supabase dashboard is the admin console). → now Step 8.
+
+## Step 8 — Web admin portal (Diana) · instructor requirement: admins manage the system online
+
+A website in `web-admin/` (React + Vite + TypeScript + supabase-js). Admins sign in with Supabase Auth and edit
+the existing tables; Row Level Security (`backend/supabase/admin_portal.sql`) allows writes only for users in the
+`admins` table. Phones get the changes through their normal sync (Step 5a), because every edit updates `updated_at`.
+The website uses only the publishable key from `web-admin/.env.local` (not in Git), never the secret key.
+
+- **8a — Login + species editor.** `admin_portal.sql` (admins table, `is_admin()`, admin write policies, `updated_by`),
+  login that signs out non-admins, Species page (search, edit, save). Sidebar with Zones/Advisories/Dashboard "coming soon".
+  **Test:** non-admin login shows "Not an admin account"; edit a species' local names → Save → phone online → sync →
+  Library shows the new names; then **airplane mode** → the new names are still there.
+- **8b — Zones map editor.** Draw/edit zone polygons on a map (OpenStreetMap), edit name/type/authority/rule/dates,
+  set `is_active` (never delete: phones do not see deletions). Boundaries only from official maps with a source.
+- **8c — Advisories + dashboard.** Create/edit advisories (optional zone/species link, validity dates); dashboard with
+  counts of shared identifications and catch logs per species.
+- **8d — Deploy to Vercel.** Import the repo, root directory `web-admin`, set the two `VITE_` variables in Vercel,
+  add the Vercel URL in Supabase → Authentication → URL Configuration.
+
+Manuscript: the admin console description (and 14.1 deployment stack) must be updated from "Supabase dashboard" to this portal.
 
 ## Final check before 20 Oct
 - [ ] Airplane mode: identify, library, map, zone banner and log all work.
