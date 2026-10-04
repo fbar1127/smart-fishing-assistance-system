@@ -6,8 +6,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Looper
 import android.os.SystemClock
+import android.view.ViewOutlineProvider
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +42,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -115,8 +119,10 @@ fun MapScreen(repository: ZoneRepository) {
 
     Column(Modifier.fillMaxSize()) {
         // Scrolls when there is a lot of text, so the map below always keeps most of the screen.
+        // Drawn above the map with its own background, so map tiles can never show through it.
         Column(
-            Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(12.dp),
+            Modifier.zIndex(1f).background(MaterialTheme.colorScheme.surface)
+                .heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             seedError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -133,7 +139,8 @@ fun MapScreen(repository: ZoneRepository) {
             ZoneAlertsSetup()
             LastUpdated()
         }
-        Box(Modifier.weight(1f)) {
+        // The map gets the remaining height and may not draw outside its box (osmdroid draws past it while dragging).
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             ZoneMap(shapes, me, centerRequests)
             if (me != null) {
                 SmallFloatingActionButton(
@@ -208,6 +215,10 @@ private fun ZoneMap(shapes: List<ZoneShape>, me: LatLng?, centerRequests: Int) {
             setMultiTouchControls(true)
             controller.setZoom(11.0)
             controller.setCenter(LAGUNA_DE_BAY)
+            // Clip tiles and polygons to the view's own rectangle, also during drag/zoom animations.
+            clipChildren = true
+            outlineProvider = ViewOutlineProvider.BOUNDS
+            clipToOutline = true
         }
     }
 
@@ -234,7 +245,7 @@ private fun ZoneMap(shapes: List<ZoneShape>, me: LatLng?, centerRequests: Int) {
         mapView.controller.animateTo(GeoPoint(p.lat, p.lng))
     }
 
-    AndroidView({ mapView }, Modifier.fillMaxSize()) { map ->
+    AndroidView({ mapView }, Modifier.fillMaxSize().clipToBounds()) { map ->
         map.overlays.clear()
         shapes.forEach { shape ->
             shape.polygons.forEach { rings ->
