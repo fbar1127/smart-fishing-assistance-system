@@ -23,7 +23,7 @@ Needs Node.js 20 or newer (`node --version`).
 
 3. Open http://localhost:5173 and sign in.
 
-`npm run build` type-checks and builds the site into `dist/` (used for deployment in Step 8d).
+`npm run build` type-checks and builds the site into `dist/` (used for deployment, see below).
 
 ## One-time Supabase setup
 
@@ -59,3 +59,30 @@ Map (OpenStreetMap via react-leaflet, no API key) with all zones: active ones so
 - **No delete**: phones only download rows changed since their last sync, so they never see a deleted zone.
   Retire a zone with **Deactivate** (`is_active = false`).
 - Only draw boundaries from an official source (LLDA ZOMAP, BFAR, LGU ordinance) and put it in "Source".
+
+## Deploy (Vercel)
+
+Free **Hobby** plan, connected to our GitHub repo. Every push to `main` redeploys the site; other branches and pull
+requests get their own preview address.
+
+1. vercel.com → **Add New… → Project** → import this GitHub repo.
+2. Settings for the project:
+
+   | Setting | Value |
+   |---|---|
+   | Root Directory | `web-admin` |
+   | Framework Preset | Vite |
+   | Build Command | `npm run build` |
+   | Output Directory | `dist` |
+
+3. **Environment Variables** (same values as your `.env.local`, from Supabase → Project Settings → API):
+   - `VITE_SUPABASE_URL` = the Project URL
+   - `VITE_SUPABASE_ANON_KEY` = the publishable / anon public key
+
+   These are built into the JavaScript that every visitor downloads, so they must be the **public** key only.
+   Never add the secret / service_role key to Vercel. If you change a variable later, redeploy so it takes effect.
+4. **Deploy**, then copy the address Vercel gives you (for example `https://isdayou-admin.vercel.app`).
+5. Supabase → **Authentication → URL Configuration** → set **Site URL** to that Vercel address and save.
+
+`vercel.json` sends every path to `index.html`, so refreshing a page does not show a 404.
+`index.html` has `<meta name="robots" content="noindex, nofollow">`, so search engines do not list the admin site.
