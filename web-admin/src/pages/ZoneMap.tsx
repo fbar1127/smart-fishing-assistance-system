@@ -114,7 +114,7 @@ function ShapeEditor({ shape, shapeMode, shapeKey, onShapeChange }: Props) {
 }
 
 /** Leaflet measures its box once; tell it when the page layout changes the box size (else grey tiles). */
-function AutoResize() {
+export function AutoResize() {
   const map = useMap()
   useEffect(() => {
     const observer = new ResizeObserver(() => map.invalidateSize())

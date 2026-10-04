@@ -5,7 +5,8 @@
 --   anon (the phone app key)      read species/zones/advisories; logs only through upload_logs.sql functions
 --   signed-in user, not an admin  can only read their own admins row (= none), nothing else
 --   signed-in admin               read + insert/update/delete species, zones, advisories;
---                                 read identifications and catch_logs (for the dashboard)
+--                                 NO direct reading of identifications / catch_logs (Step 8e: only counts,
+--                                 through admin_dashboard() in dashboard.sql)
 -- Admins are added only by hand in the SQL Editor (there is no insert policy on admins).
 
 -- 1. Admin list (one row per Supabase Auth user who may use the portal)
@@ -54,7 +55,7 @@ drop trigger if exists t_advisories on advisories; create trigger t_advisories b
 --    add_ident, add_catch) are NOT touched. A signed-in user has the role "authenticated", not "anon",
 --    so admins also need their own select policies (an update must be able to see the row first).
 grant select, insert, update, delete on species, zones, advisories to authenticated;
-grant select on identifications, catch_logs, zones_geojson to authenticated;
+grant select on zones_geojson to authenticated;
 
 drop policy if exists admin_select_species on species;  create policy admin_select_species on species for select to authenticated using (is_admin());
 drop policy if exists admin_insert_species on species;  create policy admin_insert_species on species for insert to authenticated with check (is_admin());
@@ -71,9 +72,12 @@ drop policy if exists admin_insert_advisories on advisories;  create policy admi
 drop policy if exists admin_update_advisories on advisories;  create policy admin_update_advisories on advisories for update to authenticated using (is_admin()) with check (is_admin());
 drop policy if exists admin_delete_advisories on advisories;  create policy admin_delete_advisories on advisories for delete to authenticated using (is_admin());
 
--- 5. Uploaded logs: admins may read them (dashboard, Step 8c). Nobody may edit them through the API.
-drop policy if exists admin_select_ident on identifications; create policy admin_select_ident on identifications for select to authenticated using (is_admin());
-drop policy if exists admin_select_catch on catch_logs;      create policy admin_select_catch on catch_logs      for select to authenticated using (is_admin());
+-- 5. Uploaded logs: no direct access through the API for signed-in users, admins included (Step 8e).
+--    Rows hold the install id and the exact location, so the browser must never get them. The Dashboard reads
+--    counts only, from admin_dashboard() in dashboard.sql. Admins can still see rows in the Supabase dashboard.
+drop policy if exists admin_select_ident on identifications;
+drop policy if exists admin_select_catch on catch_logs;
+revoke all on identifications, catch_logs from authenticated;
 
 -- Note: the phone sync only downloads changed rows, it never sees deletions.
 -- To retire a zone or advisory, set is_active = false instead of deleting it.

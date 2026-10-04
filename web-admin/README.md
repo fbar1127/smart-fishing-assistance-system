@@ -1,7 +1,7 @@
 # IsdaYou web admin portal
 
-A small website where admins edit the data in our Supabase database (species and restricted zones now;
-advisories and a dashboard in Step 8c). Phones pick up the changes through their normal sync, because every save updates
+A small website where admins edit the data in our Supabase database (species, restricted zones, advisories) and see
+a read-only dashboard of the logs fishers chose to share (Step 8e). Phones pick up the changes through their normal sync, because every save updates
 `updated_at`.
 
 React + Vite + TypeScript + supabase-js. Security is done by Row Level Security in
@@ -27,7 +27,7 @@ Needs Node.js 20 or newer (`node --version`).
 
 ## One-time Supabase setup
 
-1. SQL Editor → run `backend/supabase/admin_portal.sql` (safe to run again).
+1. SQL Editor → run `backend/supabase/admin_portal.sql`, then `backend/supabase/dashboard.sql` (both safe to run again).
 2. Authentication → Sign In / Providers → turn **off** "Allow new users to sign up",
    so nobody can create an account from the website.
 
@@ -59,6 +59,41 @@ Map (OpenStreetMap via react-leaflet, no API key) with all zones: active ones so
 - **No delete**: phones only download rows changed since their last sync, so they never see a deleted zone.
   Retire a zone with **Deactivate** (`is_active = false`).
 - Only draw boundaries from an official source (LLDA ZOMAP, BFAR, LGU ordinance) and put it in "Source".
+
+## Dashboard page (Step 8e)
+
+Read-only overview of the identifications and catches that fishers **chose to share** (sharing is off until a fisher
+turns it on in the app, MLR-016). Nothing on this page can be edited or deleted.
+
+- **Filters:** date range (default: the last 30 days, counted in Philippine time), one species or all, and
+  **Hide TEST data** (on by default). Hide TEST leaves out zones whose name or authority starts with "TEST" and every
+  log recorded in or inside such a zone (for example the Cebu test area).
+- **Summary cards:** catches, fish caught, total weight (only catches where a weight was entered), identifications,
+  % "Not sure", and how many phones shared logs in the range.
+- **Catches per species** (fish count and kg, two charts in the same order) and **catches per day**.
+- **Catches inside restricted zones:** date, zone, authority, species and counts. The zone is the one the phone found
+  the fisher inside when the catch was logged (the same check that showed the warning). "Zone not in database" = a
+  zone bundled in the app that is not in Supabase.
+- **Map:** where catches are logged, as grid cells, with the zones on top (same colours as the Zones page).
+- **Model check:** "Not sure" rate and average confidence per week and per species. "Not sure" results count under
+  the model's best guess, so a species with a high "Not sure" rate is one the model struggles with.
+
+**Setup:** after pulling this step, run `backend/supabase/dashboard.sql` in the SQL Editor. Until then the page shows
+an error saying the function `admin_dashboard` was not found.
+
+### Privacy
+
+- All counting happens in the database, in `admin_dashboard()` (`dashboard.sql`). It refuses anyone who is not in
+  `admins` and returns **counts only**: never a `device_id` (install id) and never an exact latitude/longitude.
+- `dashboard.sql` also removes the admins' old direct read access to `identifications` and `catch_logs`, so not even
+  an admin's browser can download single rows through the API. Admins can still look at rows in the Supabase dashboard
+  (e.g. to remove junk uploads by `device_id`).
+- The map shows ~1 km cells (0.01° × 0.01°), never single points. A cell is shown only if it has **at least 3 catches
+  from at least 2 different phones**, so one fisher's favourite spot cannot be found.
+  **With only one test phone the map shows no cells at all — that is the privacy rule working, not a bug.**
+  Test the map with two or more phones (each with sharing on) logging at least 3 catches in the same area.
+- Known limit: by changing the date range or species very finely, an admin could compare totals and guess a little
+  more than one cell shows. Admins are trusted staff (BFAR/LGU/LLDA); the rule protects against casual exposure.
 
 ## Deploy (Vercel)
 
