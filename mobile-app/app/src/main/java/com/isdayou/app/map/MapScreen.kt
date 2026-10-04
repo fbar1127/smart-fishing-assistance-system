@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
@@ -23,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,8 +58,12 @@ import com.isdayou.app.geo.Zone
 import com.isdayou.app.geo.ZoneCheck
 import com.isdayou.app.geo.ZoneRepository
 import com.isdayou.app.geo.ZoneShape
+import com.isdayou.app.sync.Advisory
 import com.isdayou.app.sync.SyncState
 import com.isdayou.app.sync.SyncStatus
+import com.isdayou.app.ui.Advisories
+import com.isdayou.app.ui.AdvisoryCard
+import com.isdayou.app.ui.advisoriesInEffect
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -101,10 +110,15 @@ fun MapScreen(repository: ZoneRepository) {
     if (hasPermission) LocationUpdates { me = it }
 
     val inside = me?.let { ZoneCheck.zonesAt(shapes, it, LocalDate.now()) } ?: emptyList()
+    val advisories = advisoriesInEffect()   // from Room, so they show offline too (Step 9)
     var centerRequests by remember { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Scrolls when there is a lot of text, so the map below always keeps most of the screen.
+        Column(
+            Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             seedError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             when {
                 !hasPermission -> {
@@ -113,8 +127,9 @@ fun MapScreen(repository: ZoneRepository) {
                 }
                 me == null -> Text("Finding your location… Make sure Location (GPS) is turned on.")
                 inside.isEmpty() -> Text("You are not inside any restricted zone.")
-                else -> inside.forEach { ZoneBanner(it) }
+                else -> inside.forEach { ZoneBanner(it, Advisories.forZone(advisories, it.id)) }
             }
+            GeneralAdvisories(Advisories.general(advisories))
             ZoneAlertsSetup()
             LastUpdated()
         }
@@ -150,8 +165,9 @@ private fun LastUpdated() {
     }
 }
 
+/** Shown only when the point-in-polygon check says the fisher is inside [zone]; lists that zone's advisories. */
 @Composable
-private fun ZoneBanner(zone: Zone) {
+private fun ZoneBanner(zone: Zone, advisories: List<Advisory>) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -159,8 +175,22 @@ private fun ZoneBanner(zone: Zone) {
             contentColor = MaterialTheme.colorScheme.onError,
         ),
     ) {
-        Text("Inside: ${zone.name} — ${zone.ruleText}", Modifier.padding(12.dp), fontWeight = FontWeight.Bold)
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Inside: ${zone.name} — ${zone.ruleText}", fontWeight = FontWeight.Bold)
+            advisories.forEach { AdvisoryCard(it) }
+        }
     }
+}
+
+/** Advisories with no zone and no species. Collapsed at first, so they do not cover the map. */
+@Composable
+private fun GeneralAdvisories(advisories: List<Advisory>) {
+    if (advisories.isEmpty()) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { open = !open }) {
+        Text("General advisories (${advisories.size}) — ${if (open) "hide" else "show"}", fontWeight = FontWeight.SemiBold)
+    }
+    if (open) advisories.forEach { AdvisoryCard(it) }
 }
 
 /** osmdroid map with the zone polygons and a marker at the user's location. */

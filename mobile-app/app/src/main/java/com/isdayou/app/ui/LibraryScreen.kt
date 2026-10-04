@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.isdayou.app.data.SpeciesRepository
 
-/** Offline species library (BR03). Reads assets/species.json; no internet needed. */
+/** Offline species library (BR03). Reads assets/species.json and the advisories cached in Room; no internet needed. */
 @Composable
 fun LibraryScreen(species: Result<SpeciesRepository>) {
     val repo = species.getOrElse {
@@ -31,6 +31,7 @@ fun LibraryScreen(species: Result<SpeciesRepository>) {
     }
     var query by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf<Int?>(null) }
+    val advisories = advisoriesInEffect()
     val shown = repo.all.filter { s ->
         query.isBlank() || s.commonName.contains(query, true) || s.localNames.any { it.contains(query, true) }
     }
@@ -39,17 +40,23 @@ fun LibraryScreen(species: Result<SpeciesRepository>) {
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search name or local name") })
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(shown, key = { it.index }) { s ->
+                val forSpecies = Advisories.forSpecies(advisories, s.index)   // s.index = stable species id
                 Card(Modifier.fillMaxWidth().clickable { expanded = if (expanded == s.index) null else s.index }) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(s.commonName, fontWeight = FontWeight.Bold)
                         if (s.localNames.isNotEmpty()) Text(s.localNames.joinToString())
                         if (s.advisoryType != "none") Text("Advisory: ${s.advisoryType}", color = MaterialTheme.colorScheme.error)
+                        if (forSpecies.isNotEmpty() && expanded != s.index) {
+                            Text("${forSpecies.size} current ${if (forSpecies.size == 1) "advisory" else "advisories"} — tap to read",
+                                color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                        }
                         if (expanded == s.index) {
                             if (s.scientificName.isNotBlank()) Text(s.scientificName, style = MaterialTheme.typography.bodySmall)
                             if (s.description.isNotBlank()) Text(s.description)
                             if (s.habitat.isNotBlank()) Text("Habitat: ${s.habitat}")
                             if (s.averageSize.isNotBlank()) Text("Average size: ${s.averageSize}")
                             if (s.advisoryText.isNotBlank()) Text(s.advisoryText)
+                            forSpecies.forEach { AdvisoryCard(it) }
                         }
                     }
                 }
