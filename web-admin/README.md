@@ -30,6 +30,15 @@ Needs Node.js 20 or newer (`node --version`).
 1. SQL Editor → run `backend/supabase/admin_portal.sql`, then `backend/supabase/dashboard.sql` (both safe to run again).
 2. Authentication → Sign In / Providers → turn **off** "Allow new users to sign up",
    so nobody can create an account from the website.
+3. Authentication → **URL Configuration** (needed for "Forgot password?"):
+   - **Site URL:** `https://isdayou-admin.vercel.app`
+   - **Redirect URLs** → Add URL, both of these:
+     - `http://localhost:5173/reset-password`
+     - `https://isdayou-admin.vercel.app/reset-password`
+
+   The reset email links back to `/reset-password` on the site it was requested from. If that address is not in the
+   list, Supabase sends the user to the Site URL instead (the portal still shows the reset page then).
+   Optional: Authentication → Emails → "Reset Password" template, to change the email text.
 
 ## Add an admin
 
@@ -46,6 +55,37 @@ To remove an admin: `delete from admins where email = 'name@example.com';`
 (they can still sign in, but the portal signs them out and the database refuses their edits).
 
 A user who signs in but is not in `admins` sees "Not an admin account".
+
+## Password reset
+
+- **Login → "Forgot password?"** → enter the email → **Send Reset Link**. The page always says
+  "If this email belongs to an admin, a reset link was sent", so it never reveals which emails are admin accounts.
+  Supabase's free email service sends only a few emails per hour; too many requests show a "wait" message.
+- The email link opens **/reset-password** with a short-lived recovery session. Only the reset form is shown
+  (never the admin pages): new password + confirm, at least 8 characters. After saving, the portal signs out and goes
+  back to login with "Password changed".
+- Opening /reset-password without a valid link (typed in, used twice, or expired) goes back to login with
+  "This reset link is invalid or has expired".
+- There is **no sign-up and no "Remember me"**: supabase-js keeps the session in the browser until Log out, and making
+  that a per-login choice would need a custom storage setup. Use Log out on shared computers.
+
+## Design
+
+IsdaYou theme (Troy, design-portal, with Diana's agreement). Visual only: no change to data, queries or RLS.
+
+- **Colours** are CSS variables in one place, the top of `src/styles.css`: Navy `#143D6B` (primary buttons, headings),
+  Ocean Blue `#1E6BA8` (links, active), Teal `#0F9D8E` (accents, success), Aqua `#4CCBC6` (decoration only),
+  Light Blue `#EAF4FB` (page), Gray `#6B7280` (secondary text on white), Dark Navy `#0B2E4A` (sidebar).
+  Charts and map shapes cannot read CSS variables, so they use the same values from `src/theme.ts`.
+- **Contrast (WCAG AA):** Teal and Aqua are too light for small text on white, so success text uses a darker teal
+  (`#0B7A6E`), and gray text on the light blue page uses `#5B6472`.
+- **Zones stay orange** on both maps on purpose: it stands out on the blue lake and the blue theme.
+- **Fonts:** Poppins (headings) and Inter (text), self-hosted from the `@fontsource` npm packages (no Google request).
+  Licence: SIL Open Font License 1.1, copies in `public/fonts/`.
+- **Logo files:** originals in `design/logo/` (repo root). The portal uses smaller copies in `public/`:
+  `logo-full.png` (login card), `symbol-white.png` (sidebar), `favicon.png`, `apple-touch-icon.png`.
+- The waves and the bangka on the login pages are inline SVG in `src/pages/AuthShell.tsx`.
+- Phones: below 900 px the sidebar becomes a top bar with tabs.
 
 ## Zones page (Step 8b)
 
@@ -117,7 +157,9 @@ requests get their own preview address.
    These are built into the JavaScript that every visitor downloads, so they must be the **public** key only.
    Never add the secret / service_role key to Vercel. If you change a variable later, redeploy so it takes effect.
 4. **Deploy**, then copy the address Vercel gives you (for example `https://isdayou-admin.vercel.app`).
-5. Supabase → **Authentication → URL Configuration** → set **Site URL** to that Vercel address and save.
+5. Supabase → **Authentication → URL Configuration** → set **Site URL** to that Vercel address, add the two
+   `/reset-password` Redirect URLs (see One-time Supabase setup), and save.
 
-`vercel.json` sends every path to `index.html`, so refreshing a page does not show a 404.
+`vercel.json` sends every path to `index.html`, so refreshing a page (or opening `/reset-password` and
+`/forgot-password` from a link) does not show a 404.
 `index.html` has `<meta name="robots" content="noindex, nofollow">`, so search engines do not list the admin site.

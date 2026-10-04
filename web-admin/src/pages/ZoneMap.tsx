@@ -29,7 +29,7 @@ const LAGUNA_DE_BAY: L.LatLngExpression = [14.38, 121.24]
 
 const activeStyle: L.PathOptions = { color: '#c2410c', weight: 2, fillColor: '#f97316', fillOpacity: 0.25 }
 const inactiveStyle: L.PathOptions = { color: '#64748b', weight: 2, dashArray: '6 6', fillColor: '#94a3b8', fillOpacity: 0.1 }
-const editStyle: L.PathOptions = { color: '#0f6e8c', weight: 3, fillColor: '#38bdf8', fillOpacity: 0.3 }
+const editStyle: L.PathOptions = { color: '#1E6BA8', weight: 3, fillColor: '#4CCBC6', fillOpacity: 0.35 } // IsdaYou ocean blue + aqua
 
 export default function ZoneMap(props: Props) {
   const { zones, selectedId, onSelect, shapeMode } = props

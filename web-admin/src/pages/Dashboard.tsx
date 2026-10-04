@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { explainError, supabase } from '../supabase'
+import { palette } from '../theme'
 import DashboardMap, { type GridCell, type MapZone } from './DashboardMap'
 
 // What admin_dashboard() returns (backend/supabase/dashboard.sql). Counts only: no device ids, no exact locations.
@@ -43,8 +44,8 @@ const shortDate = (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString(un
 const fmt = (n: number) => n.toLocaleString()
 const pct = (n: number | null) => (n === null ? '–' : `${n}%`)
 
-const BLUE = '#0f6e8c' // the portal's primary colour: one colour per chart, every chart shows one measure
-const axisTick = { fontSize: 12, fill: '#64748b' }
+// IsdaYou palette (theme.ts): one colour per chart, every chart shows one measure
+const axisTick = { fontSize: 12, fill: palette.gray }
 
 export default function Dashboard() {
   const [from, setFrom] = useState(daysAgo(29))
@@ -210,11 +211,11 @@ function SpeciesBars({ title, rows, dataKey }: { title: string; rows: SpeciesCou
       <div className="chart-title">{title}</div>
       <ResponsiveContainer width="100%" height={rows.length * 28 + 30}>
         <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 0 }} barCategoryGap={4}>
-          <CartesianGrid horizontal={false} stroke="#eef2f6" />
+          <CartesianGrid horizontal={false} stroke={palette.grid} />
           <XAxis type="number" tick={axisTick} axisLine={false} tickLine={false} allowDecimals={dataKey === 'kg'} />
           <YAxis type="category" dataKey="species_name" width={130} tick={axisTick} axisLine={false} tickLine={false} interval={0} />
-          <Tooltip cursor={{ fill: '#f1f7fa' }} formatter={(v) => [dataKey === 'kg' ? `${v} kg` : `${v} fish`, title]} />
-          <Bar dataKey={dataKey} fill={BLUE} radius={[0, 4, 4, 0]} maxBarSize={18} />
+          <Tooltip cursor={{ fill: palette.lightBlue }} formatter={(v) => [dataKey === 'kg' ? `${v} kg` : `${v} fish`, title]} />
+          <Bar dataKey={dataKey} fill={dataKey === 'kg' ? palette.ocean : palette.navy} radius={[0, 4, 4, 0]} maxBarSize={18} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -225,11 +226,11 @@ function CatchesPerDay({ rows }: { rows: DayCount[] }) {
   return (
     <ResponsiveContainer width="100%" height={220}>
       <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-        <CartesianGrid vertical={false} stroke="#eef2f6" />
-        <XAxis dataKey="day" tickFormatter={shortDate} tick={axisTick} axisLine={{ stroke: '#dde3ea' }} tickLine={false} minTickGap={24} />
+        <CartesianGrid vertical={false} stroke={palette.grid} />
+        <XAxis dataKey="day" tickFormatter={shortDate} tick={axisTick} axisLine={{ stroke: palette.border }} tickLine={false} minTickGap={24} />
         <YAxis allowDecimals={false} tick={axisTick} axisLine={false} tickLine={false} width={36} />
         <Tooltip labelFormatter={(d) => shortDate(String(d))} formatter={(v) => [v, 'Catches']} />
-        <Line type="linear" dataKey="catches" stroke={BLUE} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+        <Line type="linear" dataKey="catches" stroke={palette.teal} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
       </LineChart>
     </ResponsiveContainer>
   )
@@ -250,11 +251,11 @@ function ModelCheck({ weekly, perSpecies }: { weekly: ModelWeek[]; perSpecies: M
             <div className="chart-title">"Not sure" per week (%)</div>
             <ResponsiveContainer width="100%" height={200}>
               <LineChart data={weekly} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-                <CartesianGrid vertical={false} stroke="#eef2f6" />
-                <XAxis dataKey="week" tickFormatter={shortDate} tick={axisTick} axisLine={{ stroke: '#dde3ea' }} tickLine={false} />
+                <CartesianGrid vertical={false} stroke={palette.grid} />
+                <XAxis dataKey="week" tickFormatter={shortDate} tick={axisTick} axisLine={{ stroke: palette.border }} tickLine={false} />
                 <YAxis domain={[0, 100]} tick={axisTick} axisLine={false} tickLine={false} width={36} />
                 <Tooltip labelFormatter={(d) => `Week of ${shortDate(String(d))}`} formatter={(v) => [`${v}%`, '"Not sure"']} />
-                <Line type="linear" dataKey="not_sure_pct" stroke={BLUE} strokeWidth={2} dot={{ r: 4 }} />
+                <Line type="linear" dataKey="not_sure_pct" stroke={palette.ocean} strokeWidth={2} dot={{ r: 4 }} />
               </LineChart>
             </ResponsiveContainer>
             <table className="compact">
