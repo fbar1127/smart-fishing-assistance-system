@@ -5,9 +5,9 @@
 
 create extension if not exists postgis;
 
--- 1. Species (reference data; id = line number in labels.txt)
+-- 1. Species (reference data; id = species.json "index": Laguna 0-30, Cebu 31-44. NOT the labels.txt line)
 create table if not exists species (
-  id               int primary key check (id between 0 and 30),
+  id               int primary key check (id between 0 and 44),
   common_name      text not null,
   scientific_name  text default '',
   local_names      text[] default '{}',
