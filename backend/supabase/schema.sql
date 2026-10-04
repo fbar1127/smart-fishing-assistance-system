@@ -94,8 +94,9 @@ drop trigger if exists t_species on species;     create trigger t_species    bef
 drop trigger if exists t_zones on zones;         create trigger t_zones      before update on zones      for each row execute function touch_updated_at();
 drop trigger if exists t_advisories on advisories; create trigger t_advisories before update on advisories for each row execute function touch_updated_at();
 
--- 7. Security: the app key may READ reference data and only INSERT its own logs.
---    Editing is done by admins in the Supabase dashboard (acts as the admin console).
+-- 7. Security: the app key may READ reference data. It has NO direct access to the two log tables:
+--    phones upload, edit and delete their shared logs only through the functions in upload_logs.sql
+--    (run it after this file; Step 5b). Admins read the logs and edit reference data (admin_portal.sql).
 alter table species enable row level security;
 alter table zones enable row level security;
 alter table advisories enable row level security;
@@ -105,7 +106,8 @@ alter table catch_logs enable row level security;
 drop policy if exists read_species on species;       create policy read_species on species for select to anon using (true);
 drop policy if exists read_zones on zones;           create policy read_zones on zones for select to anon using (true);
 drop policy if exists read_advisories on advisories; create policy read_advisories on advisories for select to anon using (true);
-drop policy if exists add_ident on identifications;  create policy add_ident on identifications for insert to anon with check (true);
-drop policy if exists add_catch on catch_logs;       create policy add_catch on catch_logs for insert to anon with check (true);
+drop policy if exists add_ident on identifications;   -- Step 5b: no more direct inserts by the app key
+drop policy if exists add_catch on catch_logs;
+revoke all on identifications, catch_logs from anon;
 alter view zones_geojson set (security_invoker = true);
 grant select on zones_geojson to anon;
