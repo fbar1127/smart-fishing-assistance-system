@@ -22,14 +22,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.isdayou.app.data.SpeciesRepository
 import com.isdayou.app.geo.ZoneAlerts
 import com.isdayou.app.geo.ZoneRepository
+import com.isdayou.app.log.LogScreen
 import com.isdayou.app.map.MapScreen
 import com.isdayou.app.ml.FishClassifier
 import com.isdayou.app.sync.DownloadSync
@@ -109,13 +108,8 @@ private fun App(classifier: Result<FishClassifier>, species: Result<SpeciesRepos
                 0 -> IdentifyScreen(classifier, species.getOrNull())
                 1 -> LibraryScreen(species)
                 MAP_TAB -> MapScreen(zones)
-                else -> ComingSoon("Catch and identification log — Step 4")
+                else -> LogScreen(species.getOrNull())
             }
         }
     }
-}
-
-@Composable
-private fun ComingSoon(text: String) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { Text(text) }
 }
