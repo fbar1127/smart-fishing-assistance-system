@@ -40,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.isdayou.app.data.SpeciesRepository
+import com.isdayou.app.log.LogRepository
+import com.isdayou.app.log.LogThisCatchButton
 import com.isdayou.app.ml.BlurCheck
 import com.isdayou.app.ml.FishClassifier
 import com.isdayou.app.ml.Prediction
@@ -60,13 +62,17 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
     var blurScore by remember { mutableStateOf<Double?>(null) }   // set when the photo looks blurry (Step 6b)
     var sharpness by remember { mutableStateOf<Double?>(null) }   // shown on every result to calibrate MIN_SHARPNESS
     var fromCamera by remember { mutableStateOf(true) }
+    var loggedId by remember { mutableStateOf<String?>(null) }   // the saved identification (Step 4)
     val advisories = advisoriesInEffect()   // from Room, so they show offline too (Step 9)
 
     fun identify(model: FishClassifier, bmp: Bitmap) {
         busy = true
         scope.launch {
             try {
-                result = withContext(Dispatchers.Default) { model.classify(bmp) }
+                val p = withContext(Dispatchers.Default) { model.classify(bmp) }
+                // Step 4: every finished result is saved in the on-phone log (also "Not sure"). Nothing is uploaded.
+                loggedId = LogRepository.get(context).saveIdentification(p, species)
+                result = p
             } catch (e: Exception) {
                 error = "Could not identify the photo: ${e.message}"
             } finally {
@@ -161,7 +167,10 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        result?.let { ResultCard(it, species, advisories, sharpness) }
+        result?.let {
+            ResultCard(it, species, advisories, sharpness)
+            LogThisCatchButton(it, loggedId, species)
+        }
     }
 }
 
