@@ -15,12 +15,12 @@ const LAGUNA_DE_BAY: L.LatLngExpression = [14.38, 121.24]
 const activeStyle: L.PathOptions = { color: '#c2410c', weight: 2, fillColor: '#f97316', fillOpacity: 0.2 }
 const inactiveStyle: L.PathOptions = { color: '#64748b', weight: 2, dashArray: '6 6', fillColor: '#94a3b8', fillOpacity: 0.1 }
 
-// Catches per cell: one blue, light (few) to dark (many). Cells start at 3 (the privacy minimum).
+// Catches per cell: one IsdaYou blue, light (few) to navy (many). Cells start at 3 (the privacy minimum).
 export const cellSteps = [
-  { min: 20, color: '#0d366b', label: '20+' },
-  { min: 10, color: '#1c5cab', label: '10–19' },
-  { min: 5, color: '#3987e5', label: '5–9' },
-  { min: 0, color: '#86b6ef', label: '3–4' },
+  { min: 20, color: '#143D6B', label: '20+' },
+  { min: 10, color: '#1E6BA8', label: '10–19' },
+  { min: 5, color: '#4F93CC', label: '5–9' },
+  { min: 0, color: '#9CC6E8', label: '3–4' },
 ]
 const cellColor = (n: number) => cellSteps.find((s) => n >= s.min)!.color
 
