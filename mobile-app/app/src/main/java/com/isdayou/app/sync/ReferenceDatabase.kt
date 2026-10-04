@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** Species downloaded from Supabase `species` (id = line in labels.txt, CLAUDE.md rule 4). */
+/** Species downloaded from Supabase `species` (id = stable species id = species.json `index`, CLAUDE.md rule 4). */
 @Entity(tableName = "species")
 data class SpeciesRow(
     @PrimaryKey val id: Int,
