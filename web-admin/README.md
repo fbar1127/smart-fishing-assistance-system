@@ -1,7 +1,7 @@
 # IsdaYou web admin portal
 
-A small website where admins edit the data in our Supabase database (species now; zones, advisories and a
-dashboard in later steps). Phones pick up the changes through their normal sync, because every save updates
+A small website where admins edit the data in our Supabase database (species and restricted zones now;
+advisories and a dashboard in Step 8c). Phones pick up the changes through their normal sync, because every save updates
 `updated_at`.
 
 React + Vite + TypeScript + supabase-js. Security is done by Row Level Security in
@@ -46,3 +46,16 @@ To remove an admin: `delete from admins where email = 'name@example.com';`
 (they can still sign in, but the portal signs them out and the database refuses their edits).
 
 A user who signs in but is not in `admins` sees "Not an admin account".
+
+## Zones page (Step 8b)
+
+Map (OpenStreetMap via react-leaflet, no API key) with all zones: active ones solid orange, inactive ones dashed grey.
+
+- **New zone**: click the corners on the map, click the first corner again to finish, then fill in the form.
+- **Edit shape**: drag a corner, drag a small middle marker to add a corner, right-click a corner to remove it.
+  Edges may not cross (the map refuses it, and the database checks it again with `ST_IsValid`).
+- Shapes are saved through the database function `admin_upsert_zone` (in `admin_portal.sql`), because the REST
+  API cannot write a PostGIS geometry directly. After pulling this step, **run `admin_portal.sql` again**.
+- **No delete**: phones only download rows changed since their last sync, so they never see a deleted zone.
+  Retire a zone with **Deactivate** (`is_active = false`).
+- Only draw boundaries from an official source (LLDA ZOMAP, BFAR, LGU ordinance) and put it in "Source".
