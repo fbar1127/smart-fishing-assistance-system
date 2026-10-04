@@ -7,7 +7,9 @@ If code and manuscript disagree, stop and ask the user before changing either.
 
 ## Team and ownership (two builders)
 - **Troy** (main PC): Android app core — `ml/`, `ui/IdentifyScreen.kt`, `geo/`, `map/`, `sync/` download, `MainActivity.kt`.
-- **Diana** (laptop): data and backend — `assets/species.json`, `backend/`, `log/` (Room catch/identification log), `sync/` upload, consent screen.
+- **Diana** (laptop): data and backend — `assets/species.json`, `backend/`, `log/` (Room catch/identification log).
+- **Step 5b exception (Troy):** the log upload — `sync/UploadSync.kt`, `log/LogSync.kt`, `log/Consent.kt`,
+  the consent screen `log/SettingsScreen.kt`, and `backend/supabase/upload_logs.sql` — was built by Troy and is his.
 - Only edit files in the current user's area. If a change is needed in the other person's files, say so instead.
 
 ## Never break these rules
@@ -25,6 +27,8 @@ If code and manuscript disagree, stop and ask the user before changing either.
 6. **Android Geofencing API = trigger only** (circles, max 100 per app). The decision is always the point-in-polygon check.
 7. **minSdk 28** (Android 9). Target phone for testing: Redmi 15 5G (Troy's).
 8. **Uploads need consent** (MLR-016). Nothing leaves the phone unless the user turned sharing on.
+   The only exception is "Also delete what I already shared". Phones upload only through the RPC functions in
+   `backend/supabase/upload_logs.sql` (the app key has no direct access to `identifications` / `catch_logs`).
 9. **No secrets in Git.** The Supabase URL and anon key go in `mobile-app/local.properties` (ignored), read via BuildConfig.
 10. Do not invent zone boundaries, regulations or species facts. Use only data the team provides with a source.
 

@@ -2,7 +2,7 @@
 -- Run AFTER schema.sql: Dashboard → SQL Editor → New query → paste → Run. Safe to run more than once.
 --
 -- Who can do what after this script:
---   anon (the phone app key)      read species/zones/advisories, insert-only logs   (unchanged, see schema.sql)
+--   anon (the phone app key)      read species/zones/advisories; logs only through upload_logs.sql functions
 --   signed-in user, not an admin  can only read their own admins row (= none), nothing else
 --   signed-in admin               read + insert/update/delete species, zones, advisories;
 --                                 read identifications and catch_logs (for the dashboard)

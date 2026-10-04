@@ -18,7 +18,9 @@ import java.util.UUID
  * mapping. Only these differ:
  *   - createdAt is epoch milliseconds here; the upload sends it as an ISO-8601 timestamp (timestamptz).
  *   - device_id is not stored per row; the upload adds the install id from [InstallId].
- *   - uploaded is phone-only (which rows Step 5b still has to send).
+ *   - uploaded and uploaded_at are phone-only sync state (Step 5b):
+ *       uploaded = false     → this version still has to be sent (new, edited, or location added later);
+ *       uploaded_at = null   → the server has never received this row (so deleting it needs no server delete).
  */
 
 /** A new random id. Made on the phone, so a re-upload updates the same Supabase row instead of adding a copy. */
@@ -42,6 +44,8 @@ data class IdentificationRecord(
     val longitude: Double? = null,
     @ColumnInfo(name = "model_version") val modelName: String,
     val uploaded: Boolean = false,
+    /** When the server last accepted this row (epoch ms); null = never uploaded. */
+    @ColumnInfo(name = "uploaded_at") val uploadedAt: Long? = null,
 )
 
 /** One catch entered by the fisher. Supabase table `catch_logs`. */
@@ -64,7 +68,24 @@ data class CatchLog(
     /** The identification this catch came from ("Log this catch" on the Identify result). */
     @ColumnInfo(name = "identification_id") val identificationId: String? = null,
     val uploaded: Boolean = false,
+    /** When the server last accepted this row (epoch ms); null = never uploaded. */
+    @ColumnInfo(name = "uploaded_at") val uploadedAt: Long? = null,
 )
+
+/**
+ * A log deleted on the phone that the server still has (Step 5b). The upload deletes it on the server, then
+ * removes this row. [tableName] is one of [IDENTIFICATIONS] or [CATCH_LOGS]; it only picks a fixed server function.
+ */
+@Entity(tableName = "pending_deletes")
+data class PendingDelete(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "table_name") val tableName: String,
+) {
+    companion object {
+        const val IDENTIFICATIONS = "identifications"
+        const val CATCH_LOGS = "catch_logs"
+    }
+}
 
 /** Fishing gear choices. [code] is stored (and uploaded); [label] is shown. */
 enum class Gear(val code: String, val label: String) {
