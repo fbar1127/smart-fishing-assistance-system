@@ -10,6 +10,8 @@ If code and manuscript disagree, stop and ask the user before changing either.
 - **Diana** (laptop): data and backend — `assets/species.json`, `backend/`, `log/` (Room catch/identification log).
 - **Step 5b exception (Troy):** the log upload — `sync/UploadSync.kt`, `log/LogSync.kt`, `log/Consent.kt`,
   the consent screen `log/SettingsScreen.kt`, and `backend/supabase/upload_logs.sql` — was built by Troy and is his.
+- **Step 8e exception (Troy):** the web admin Dashboard — `web-admin/src/pages/Dashboard.tsx`,
+  `web-admin/src/pages/DashboardMap.tsx` and `backend/supabase/dashboard.sql` — was built by Troy and is his.
 - Only edit files in the current user's area. If a change is needed in the other person's files, say so instead.
 
 ## Never break these rules

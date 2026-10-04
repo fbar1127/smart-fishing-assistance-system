@@ -96,7 +96,9 @@ drop trigger if exists t_advisories on advisories; create trigger t_advisories b
 
 -- 7. Security: the app key may READ reference data. It has NO direct access to the two log tables:
 --    phones upload, edit and delete their shared logs only through the functions in upload_logs.sql
---    (run it after this file; Step 5b). Admins read the logs and edit reference data (admin_portal.sql).
+--    (run it after this file; Step 5b). Admins edit reference data (admin_portal.sql) and see the logs only as
+--    counts on the portal Dashboard: run dashboard.sql last (Step 8e). It also removes the admins' direct read
+--    access to these two tables, so no browser ever gets a device_id or an exact location.
 alter table species enable row level security;
 alter table zones enable row level security;
 alter table advisories enable row level security;
