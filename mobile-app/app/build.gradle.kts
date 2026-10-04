@@ -50,6 +50,9 @@ android {
     androidResources {
         noCompress += "tflite"
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true   // needed by Robolectric (log database tests)
+    }
 }
 
 dependencies {
@@ -76,7 +79,10 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.osmdroid)
     implementation(libs.okhttp)
+    implementation(libs.datastore.preferences)   // Step 4: random install id (later the upload device_id)
 
     testImplementation(libs.junit)
     testImplementation(libs.sqlite.jdbc)   // runs the Room migration and advisory SQL in plain unit tests
+    testImplementation(libs.robolectric)   // Step 4: runs the real Room log database in plain unit tests
+    testImplementation(libs.androidx.test.core)
 }

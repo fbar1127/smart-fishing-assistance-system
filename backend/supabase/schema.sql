@@ -57,7 +57,8 @@ create table if not exists identifications (
   device_id    text not null,
   species_id   int references species(id),
   confidence   real not null,
-  top3         jsonb not null,               -- [{"index":..,"p":..}, ...]
+  top3         jsonb not null,               -- [{"index":<species id or null>,"label":..,"p":..}, ...]
+  label        text not null default '',     -- best-guess label, also when "Not sure" (species_id null)
   confident    boolean not null,
   latitude     double precision,
   longitude    double precision,
@@ -74,7 +75,10 @@ create table if not exists catch_logs (
   latitude    double precision,
   longitude   double precision,
   caught_at   timestamptz not null,
-  notes       text default ''
+  notes       text default '',
+  gear        text check (gear in ('hook_and_line','gill_net','fish_trap','cast_net','spear','other')),
+  zone_id     uuid,                          -- zone the fisher was inside when logging (no FK, see add_log_columns.sql)
+  identification_id uuid                     -- the identification this catch came from
 );
 
 -- 5. What the phone downloads: zones as GeoJSON text (easy to parse in Kotlin)
