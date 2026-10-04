@@ -107,6 +107,7 @@ tbody tr.selected { background: #dceef5; }
 .msg.warn { background: #fff7e6; color: #92400e; }
 .tag.green { background: var(--success-bg); color: var(--success); }
 .tag.grey { background: #eef2f6; color: var(--muted); }
+.tag.blue { background: #e0f0fb; color: #0b5c8a; }
 button.danger { background: var(--error); }
 button.danger:hover:not(:disabled) { background: #8f1c13; }
 button.link { background: none; color: var(--primary); padding: 0; margin-bottom: 8px; font-weight: 500; }

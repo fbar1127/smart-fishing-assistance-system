@@ -171,5 +171,35 @@ end $$;
 revoke all on function public.admin_upsert_zone(uuid, text, text, text, text, jsonb, date, date, text, boolean) from public, anon;
 grant execute on function public.admin_upsert_zone(uuid, text, text, text, text, jsonb, date, date, text, boolean) to authenticated;
 
+-- ============================================================================================
+-- Step 8c: advisories page
+-- ============================================================================================
+
+-- 9. New advisory fields. Columns are only ADDED (never renamed or removed): the phone sync reads
+--    id, title, body, zone_id, species_id, valid_from, valid_to, source_url, is_active, updated_at
+--    with select=* and ignores columns it does not know.
+--    The source (BFAR Fisheries Administrative Order number or a link) stays in the existing source_url column.
+alter table advisories add column if not exists advisory_type text not null default 'general';
+alter table advisories add column if not exists authority     text not null default '';   -- BFAR, LLDA, LGU ...
+
+alter table advisories drop constraint if exists advisories_advisory_type_check;
+alter table advisories add constraint advisories_advisory_type_check
+  check (advisory_type in ('closed_season','size_limit','gear_restriction','invasive_species','general'));
+
+-- valid_to may not be before valid_from. "not valid" = old rows are not re-checked, new saves are.
+alter table advisories drop constraint if exists advisories_valid_dates_check;
+alter table advisories add constraint advisories_valid_dates_check
+  check (valid_from is null or valid_to is null or valid_to >= valid_from) not valid;
+
+-- 10. What the portal's Advisories page reads: every advisory + who changed it last (like admin_zones).
+--     security_invoker = only admins see rows. Writes go straight to the advisories table (admin policies above).
+create or replace view admin_advisories with (security_invoker = true) as
+  select v.id, v.title, v.body, v.advisory_type, v.zone_id, v.species_id, v.valid_from, v.valid_to,
+         v.authority, v.source_url, v.is_active, v.updated_at, v.updated_by, a.email as updated_by_email
+  from advisories v
+  left join admins a on a.user_id = v.updated_by;
+revoke all on admin_advisories from anon, public;
+grant select on admin_advisories to authenticated;
+
 -- Tell the REST API about the new view and function right away (otherwise it can take a minute).
 notify pgrst, 'reload schema';
