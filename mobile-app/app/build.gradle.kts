@@ -78,4 +78,5 @@ dependencies {
     implementation(libs.okhttp)
 
     testImplementation(libs.junit)
+    testImplementation(libs.sqlite.jdbc)   // runs the Room migration and advisory SQL in plain unit tests
 }

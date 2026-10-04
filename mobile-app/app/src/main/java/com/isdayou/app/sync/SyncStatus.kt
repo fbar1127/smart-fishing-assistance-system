@@ -25,6 +25,16 @@ object SyncStatus {
     fun saveSince(context: Context, table: String, updatedAt: String) =
         prefs(context).edit().putString(KEY_SINCE + table, updatedAt).apply()
 
+    /**
+     * Forgets the "since" marker of [table] once per [reason], so the next sync downloads every row again
+     * (e.g. after Room gets new columns). The marker and the "done" flag are saved together.
+     */
+    fun resetOnce(context: Context, table: String, reason: String) {
+        val p = prefs(context)
+        val done = "reset_${table}_$reason"
+        if (!p.getBoolean(done, false)) p.edit().remove(KEY_SINCE + table).putBoolean(done, true).apply()
+    }
+
     fun succeeded(context: Context) =
         prefs(context).edit().putLong(KEY_SUCCESS, System.currentTimeMillis()).remove(KEY_ERROR).apply()
 

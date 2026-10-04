@@ -72,6 +72,25 @@ class SupabaseRowsTest {
     }
 
     @Test
+    fun advisoryTypeAndAuthorityFromThePortal() {
+        val json = rows("""[{"id":"a2","title":"Closed season","body":"No catching of ayungin","species_id":1,
+            "advisory_type":"closed_season","authority":"BFAR","is_active":true,"updated_at":"2026-10-01T00:00:00+00:00"}]""")
+        val a = SupabaseRows.all(json, SupabaseRows::advisory).single()
+        assertEquals("closed_season", a.advisoryType)
+        assertEquals("BFAR", a.authority)
+    }
+
+    @Test
+    fun advisoryWithoutTypeOrAuthorityUsesDefaults() {
+        // Missing (server not yet updated) and JSON null both give the defaults.
+        val json = rows("""[{"id":"a3","title":"Old","body":"x"},{"id":"a4","title":"Null","body":"y","advisory_type":null,"authority":null}]""")
+        SupabaseRows.all(json, SupabaseRows::advisory).forEach {
+            assertEquals("general", it.advisoryType)
+            assertEquals("", it.authority)
+        }
+    }
+
+    @Test
     fun lastUpdatedAtIsTheNewestRowBecauseTheServerSortsOldestFirst() {
         val json = rows("""[{"id":"a","updated_at":"2026-09-01T00:00:00+00:00"},{"id":"b","updated_at":"2026-09-02T00:00:00+00:00"}]""")
         assertEquals("2026-09-02T00:00:00+00:00", SupabaseRows.lastUpdatedAt(json))
