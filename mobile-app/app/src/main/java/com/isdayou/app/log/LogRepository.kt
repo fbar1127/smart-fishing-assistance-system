@@ -7,6 +7,7 @@ import com.isdayou.app.geo.ZoneCheck
 import com.isdayou.app.geo.ZoneDatabase
 import com.isdayou.app.geo.ZoneShape
 import com.isdayou.app.ml.Prediction
+import com.isdayou.app.sync.UploadSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,14 +17,17 @@ import java.time.LocalDate
 
 /**
  * Saves and reads the fisher's logs. Everything is on the phone (Room), so it works offline.
- * Nothing is uploaded here; that is Step 5b, and only with the user's consent (MLR-016).
+ * Nothing is uploaded here. After each change it asks [UploadSync] for an upload, which happens only if the
+ * fisher turned sharing on (MLR-016) and there is a connection.
  *
  * Saving returns the new id at once and writes in the background, so the screen never waits for the GPS.
  * The row is written first; the location is added when (and if) a fix arrives.
  */
 class LogRepository private constructor(context: Context) {
     private val app = context.applicationContext
-    private val dao = LogDatabase.get(app).logs()
+    private val db = LogDatabase.get(app)
+    private val dao = db.logs()
+    private val sync = LogSyncStore(db)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)   // outlives the screen that saved
 
     val identifications: Flow<List<IdentificationRecord>> = dao.observeIdentifications()
@@ -32,13 +36,20 @@ class LogRepository private constructor(context: Context) {
     /** Totals per species since [since] (epoch ms); 0 = all time. */
     fun totals(since: Long): Flow<List<SpeciesTotal>> = dao.observeTotals(since)
 
+    /** Logs not uploaded yet (new or changed since the last upload). */
+    val waitingCount: Flow<Int> = dao.observeWaitingCount()
+
+    /** Counts shown in the sharing confirmation, so the fisher knows what is already on the phone. */
+    suspend fun counts(): Pair<Int, Int> = dao.countCatches() to dao.countIdentifications()
+
     /** Called by the Identify screen for every finished identification, confident or "Not sure". Returns its id. */
     fun saveIdentification(prediction: Prediction, species: SpeciesRepository?): String {
         val record = IdentificationRecords.from(prediction, species, MODEL_NAME)
         scope.launch {
-            InstallId.get(app)   // made once, ready for Step 5b
+            InstallId.get(app)   // made once; the upload sends it as device_id
             dao.insertIdentification(record)
             DeviceLocation.current(app)?.let { dao.setIdentificationLocation(record.id, it.lat, it.lng) }
+            UploadSync.requestIfSharing(app)
         }
         return record.id
     }
@@ -53,17 +64,33 @@ class LogRepository private constructor(context: Context) {
             InstallId.get(app)
             dao.insertCatch(catch)
             DeviceLocation.current(app)?.let { dao.setCatchLocation(catch.id, it.lat, it.lng, zoneAt(it)) }
+            UploadSync.requestIfSharing(app)
         }
         return catch.id
     }
 
     fun editCatch(id: String, speciesId: Int, input: CatchInput, gear: Gear?, notes: String) {
         val quantity = requireNotNull(input.quantity) { "check CatchInput.isValid first" }
-        scope.launch { dao.updateCatch(id, speciesId, quantity, input.weightKg, gear?.code, notes.trim()) }
+        scope.launch {
+            dao.updateCatch(id, speciesId, quantity, input.weightKg, gear?.code, notes.trim())   // uploaded = 0
+            UploadSync.requestIfSharing(app)
+        }
     }
 
+    /** Deletes on the phone; if the catch was shared, the upload also deletes it on the server. */
     fun deleteCatch(id: String) {
-        scope.launch { dao.deleteCatch(id) }
+        scope.launch {
+            sync.deleteCatch(id)
+            UploadSync.requestIfSharing(app)
+        }
+    }
+
+    /** Saves the sharing choice (Settings) and starts or stops the uploads. */
+    fun setSharing(share: Boolean, alsoDelete: Boolean = false) {
+        scope.launch {
+            Consent.set(app, share, alsoDelete)
+            if (share) UploadSync.start(app) else UploadSync.stop(app, deleteOnServer = alsoDelete)
+        }
     }
 
     /** The active zone at [p] right now, using the zones cached in Room and the offline point-in-polygon check. */

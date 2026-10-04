@@ -77,9 +77,26 @@ Then Troy adds the one call in `IdentifyScreen` and the Log tab in `MainActivity
 ## Step 5 — Sync (5a Troy download, 5b Diana upload) · Section 5.3, FR-024, MLR-016
 
 - **5a Troy:** *"Step 5a: a WorkManager job that, when online, downloads rows changed since the last sync from Supabase REST (`/rest/v1/zones_geojson`, `/species`, `/advisories`, filter `updated_at=gt.<last>`) into Room. URL and anon key from local.properties via BuildConfig."*
-- **5b Diana:** *"Step 5b: a Settings screen with a 'Share my logs to help improve IsdaYou' switch (off by default) and a WorkManager job that uploads logs with uploaded=false to `/rest/v1/identifications` and `/rest/v1/catch_logs` only when the switch is on, then marks them uploaded."*
+- **5b Troy (done):** consent screen and upload.
+  - **Settings** (Log tab → "Sharing settings"): a "Share my logs" switch, off by default. The screen says what is
+    shared, what never is (photos, name, phone number), why, and names RA 10173 as the law we follow. Turning it on
+    asks first and says that logs already on the phone are shared too. The choice and its time are kept in DataStore
+    (`log/Consent.kt`). Turning it off cancels all uploads and offers "Also delete what I already shared".
+  - **Upload** (`sync/UploadSync.kt`, WorkManager, only with a connection): after every new, edited or deleted log, and
+    every 6 hours. Identifications go before catches; a catch whose identification is not on the server yet waits.
+    Edits are re-sent with the same id (upsert). Deleting a shared catch also deletes it on the server.
+  - **Sync state** (logs.db version 2, migration keeps all logs): `uploaded` (false = still to send),
+    `uploaded_at` (null = server never had it), and a `pending_deletes` table.
+  - **Supabase** (`backend/supabase/upload_logs.sql`, run once after `schema.sql` and `add_log_columns.sql`): the app
+    key loses direct access to the log tables and calls SECURITY DEFINER functions (`upsert_identification`,
+    `upsert_catch_log`, `delete_my_identification`, `delete_my_catch_log`, `delete_my_logs`). They check inputs and only
+    touch rows with the caller's `device_id` (random install id). Known limits are listed at the top of the file.
 
-**Test:** change a zone's rule text in the Supabase dashboard → go online → the phone shows the new text; turn sharing on → rows appear in Supabase; turn it off → nothing uploads.
+**Test:** change a zone's rule text in the Supabase dashboard → go online → the phone shows the new text.
+Step 5b: with sharing **off**, log a catch → nothing appears in Supabase. Turn sharing on → the old and new logs
+appear in `identifications` / `catch_logs`. Edit a catch → the row changes (no copy). Delete it → the row is gone.
+**Airplane mode:** log and edit with sharing on → nothing breaks; Settings shows "N logs waiting"; turn airplane mode
+off → they upload. Turn sharing off with "Also delete what I already shared" → this phone's rows are gone from Supabase.
 
 ## Step 6 — Zone alerts and photo quality (Troy) · FR-016, Section 11.6
 

@@ -43,7 +43,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-const val PRIVACY_NOTE = "Your logs stay on this phone. Sharing (optional) comes in Settings."
+const val PRIVACY_NOTE = "Your logs stay on this phone. Sharing is optional (off)."
+const val SHARING_NOTE = "Sharing is on: your logs are shared with fisheries managers."
 
 /** The Log tab: the fisher's catches (with a summary) and saved identifications. Read from Room, so it works offline. */
 @Composable
@@ -51,10 +52,20 @@ fun LogScreen(species: SpeciesRepository?) {
     val context = LocalContext.current
     val repo = remember { LogRepository.get(context) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    if (settings) {
+        SettingsScreen(onBack = { settings = false })
+        return
+    }
+    val sharing by remember { Consent.observe(context) }.collectAsState(initial = null)
 
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("My log", style = MaterialTheme.typography.headlineSmall)
-        Text(PRIVACY_NOTE, style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (sharing?.shareLogs == true) SHARING_NOTE else PRIVACY_NOTE,
+                style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = { settings = true }) { Text("Sharing settings") }
+        }
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Catches") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Identifications") })
