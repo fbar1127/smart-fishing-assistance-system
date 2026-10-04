@@ -12,6 +12,9 @@ If code and manuscript disagree, stop and ask the user before changing either.
   the consent screen `log/SettingsScreen.kt`, and `backend/supabase/upload_logs.sql` — was built by Troy and is his.
 - **Step 8e exception (Troy):** the web admin Dashboard — `web-admin/src/pages/Dashboard.tsx`,
   `web-admin/src/pages/DashboardMap.tsx` and `backend/supabase/dashboard.sql` — was built by Troy and is his.
+- **Design-portal exception (Troy):** the web admin visual redesign (theme in `web-admin/src/styles.css`, `theme.ts`, `icons.tsx`, `nav.ts`,
+  `web-admin/public/`, the auth pages `Login.tsx`, `ForgotPassword.tsx`, `ResetPassword.tsx`, `AuthShell.tsx` and the
+  layout in `App.tsx`) was done by Troy with Diana's agreement. Data, queries and RLS in her pages stay hers.
 - Only edit files in the current user's area. If a change is needed in the other person's files, say so instead.
 
 ## Never break these rules

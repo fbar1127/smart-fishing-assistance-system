@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { explainError, supabase } from '../supabase'
+import AuthShell, { AuthLink, EmailField, PasswordField } from './AuthShell'
 
-export default function Login({ error, setError }: { error: string; setError: (e: string) => void }) {
+// No "Register" link on purpose: admins are added by an existing admin, public sign-up is off in Supabase.
+export default function Login({ error, setError, notice }: { error: string; setError: (e: string) => void; notice: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,21 +19,17 @@ export default function Login({ error, setError }: { error: string; setError: (e
   }
 
   return (
-    <div className="center">
-      <form className="card login" onSubmit={submit}>
-        <div className="brand dark">IsdaYou<span>Admin</span></div>
-        <p className="muted small">Sign in to manage species, zones and advisories.</p>
-        <label>
-          Email
-          <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-        <label>
-          Password
-          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </label>
-        {error && <div className="msg error">{error}</div>}
-        <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+    <AuthShell title="Welcome Back" subtitle="Sign in to your account">
+      <form onSubmit={submit}>
+        {notice && !error && <div className="msg success" role="status">{notice}</div>}
+        <EmailField value={email} onChange={setEmail} />
+        <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+        <div className="auth-row">
+          <AuthLink to="/forgot-password" className="link-text">Forgot password?</AuthLink>
+        </div>
+        {error && <div className="msg error" role="alert">{error}</div>}
+        <button type="submit" className="block" disabled={busy}>{busy ? 'Signing in…' : 'Login'}</button>
       </form>
-    </div>
+    </AuthShell>
   )
 }
