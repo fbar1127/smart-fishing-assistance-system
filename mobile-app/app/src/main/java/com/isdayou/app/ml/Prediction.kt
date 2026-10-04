@@ -1,7 +1,11 @@
 package com.isdayou.app.ml
 
-/** One class and the probability the model gave it. */
-data class Candidate(val index: Int, val label: String, val probability: Float)
+/**
+ * One class and the probability the model gave it.
+ * [outputIndex] is the position in the model output / labels.txt (alphabetical, 0 = Anchovies … 44 = Tilapia).
+ * It is NOT a species id. To store or show a species, use SpeciesRepository.byName([label]) and its stable id.
+ */
+data class Candidate(val outputIndex: Int, val label: String, val probability: Float)
 
 /**
  * The result shown to the user.

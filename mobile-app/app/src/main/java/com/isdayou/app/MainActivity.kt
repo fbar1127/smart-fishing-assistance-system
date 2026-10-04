@@ -1,6 +1,7 @@
 package com.isdayou.app
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import com.isdayou.app.sync.DownloadSync
 import com.isdayou.app.ui.IdentifyScreen
 import com.isdayou.app.ui.LibraryScreen
 import com.isdayou.app.ui.theme.IsdaYouTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -52,11 +54,19 @@ class MainActivity : ComponentActivity() {
         }
         // Step 5a: refresh zones, species and advisories from Supabase once online. Offline, the cached data is used.
         DownloadSync.start(applicationContext)
+        warnMissingSpecies()
         // Keep the background zone alerts (Step 6a) in step with the cached zones.
         lifecycleScope.launch {
             runCatching { zones.seedBundled() }   // a bad zones.geojson is reported on the Map tab
             zones.zones.collect { runCatching { ZoneAlerts.register(applicationContext) } }
         }
+    }
+
+    /** Every model label should have a species.json entry; missing ones show "Details coming soon" (Step 7). */
+    private fun warnMissingSpecies() = lifecycleScope.launch(Dispatchers.IO) {
+        val model = classifier.getOrNull() ?: return@launch
+        val repo = species.getOrNull() ?: return@launch
+        repo.missingLabels(model.labels).forEach { Log.w(TAG, "labels.txt \"$it\" has no species.json entry") }
     }
 
     override fun onDestroy() {
@@ -68,6 +78,7 @@ class MainActivity : ComponentActivity() {
 private data class Tab(val title: String, val icon: ImageVector)
 
 private const val MAP_TAB = 2
+private const val TAG = "IsdaYou"
 
 private val tabs = listOf(
     Tab("Identify", Icons.Filled.Search),

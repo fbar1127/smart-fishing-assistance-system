@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -150,7 +151,13 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
             Image(it.asImageBitmap(), contentDescription = "Selected photo",
                 modifier = Modifier.fillMaxWidth().height(240.dp), contentScale = ContentScale.Crop)
         }
-        if (busy) CircularProgressIndicator()
+        if (busy) {
+            // DenseNet121 takes longer than the old model, so say what is happening (inference runs off the main thread).
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator()
+                Text("Identifying...")
+            }
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         result?.let { ResultCard(it, species, sharpness) }
     }
@@ -162,13 +169,16 @@ private fun ResultCard(p: Prediction, species: SpeciesRepository?, sharpness: Do
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val primary = p.primary
             if (primary != null) {
-                val info = species?.byIndex(primary.index)
+                // Match by name, never by model output position (labels.txt is A–Z; species ids are stable).
+                val info = species?.byName(primary.label)
                 Text(primary.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Confidence: ${pct(primary.probability)}")
-                info?.let {
-                    if (it.localNames.isNotEmpty()) Text("Local names: ${it.localNames.joinToString()}")
-                    if (it.scientificName.isNotBlank()) Text(it.scientificName, style = MaterialTheme.typography.bodySmall)
-                    if (it.advisoryType != "none") AdvisoryBanner(it.advisoryType, it.advisoryText)
+                if (info == null) {
+                    Text("Details coming soon", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    if (info.localNames.isNotEmpty()) Text("Local names: ${info.localNames.joinToString()}")
+                    if (info.scientificName.isNotBlank()) Text(info.scientificName, style = MaterialTheme.typography.bodySmall)
+                    if (info.advisoryType != "none") AdvisoryBanner(info.advisoryType, info.advisoryText)
                 }
             } else {
                 Text("Not sure", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)

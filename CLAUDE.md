@@ -1,7 +1,7 @@
 # CLAUDE.md — rules for every coding session on IsdaYou
 
 IsdaYou is a native Android app (Kotlin, Jetpack Compose) for municipal fishers on Laguna de Bay.
-It identifies 31 fish species on-device and warns fishers about restricted zones and lake advisories,
+It identifies 45 fish species (31 Laguna + 14 Cebu) on-device and warns fishers about restricted zones and lake advisories,
 working **fully offline**. The manuscript (Software Engineering, BSCS 3A) is the source of truth.
 If code and manuscript disagree, stop and ask the user before changing either.
 
@@ -13,10 +13,14 @@ If code and manuscript disagree, stop and ask the user before changing either.
 ## Never break these rules
 1. **No pixel normalization in Kotlin.** Resize the whole photo to 224 × 224 (no crop) and pass raw RGB 0–255.
    Normalization is inside the model (manuscript Section 7.2). Input dtype is read from the model (FLOAT32 for FP16).
-2. **Model:** `assets/species_classifier.tflite` = EfficientNet-Lite0 FP16 (6.5 MB). Backup: DenseNet121 FP16, same I/O.
-3. **Thresholds:** primary result only if top probability ≥ **0.45**; otherwise show "Not sure" and the best guess.
+2. **Model:** `assets/species_classifier.tflite` = DenseNet121 FP16, 45 classes (13.5 MB, test accuracy 87.3 ± 0.2%).
+   Stored uncompressed in the APK (`noCompress "tflite"`), run with 4 threads, never on the main thread.
+3. **Thresholds:** primary result only if top probability ≥ **0.50**; otherwise show "Not sure" and the best guess.
    Alternatives: other classes ≥ **0.10**, at most **3**. Constants live in `FishClassifier`.
-4. **labels.txt order is fixed** (0 = Bangus … 30 = Tilapia) and equals `species.json` `index` and the `species.id` in Supabase.
+4. **labels.txt = model output order, sorted A–Z** (0 = Anchovies … 44 = Tilapia). It is NOT the species id.
+   Species ids are stable and equal `species.json` `index` and `species.id` in Supabase: Laguna 0–30 (0 = Bangus … 30 = Tilapia),
+   Cebu 31–44. Map a prediction to a species **by name** (`SpeciesRepository.byName`, trim + case-insensitive).
+   Store and show only the species id, never the model output index. A label without a species.json entry shows "Details coming soon".
 5. **Zone checks run offline** against polygons cached in Room, using `geo/PointInPolygon`. Internet is only for refreshing data.
 6. **Android Geofencing API = trigger only** (circles, max 100 per app). The decision is always the point-in-polygon check.
 7. **minSdk 28** (Android 9). Target phone for testing: Redmi 15 5G (Troy's).
