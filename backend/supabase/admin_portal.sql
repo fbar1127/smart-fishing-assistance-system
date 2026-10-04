@@ -77,3 +77,99 @@ drop policy if exists admin_select_catch on catch_logs;      create policy admin
 
 -- Note: the phone sync only downloads changed rows, it never sees deletions.
 -- To retire a zone or advisory, set is_active = false instead of deleting it.
+
+-- ============================================================================================
+-- Step 8b: zones map editor
+-- ============================================================================================
+
+-- 6. Admins may see each other's emails (to show "last changed by" on every zone).
+--    A non-admin still sees only their own row (admins_read_own above).
+drop policy if exists admins_read_all on admins;
+create policy admins_read_all on admins for select to authenticated using (is_admin());
+
+-- 7. What the portal's Zones page reads: every zone with its boundary as GeoJSON and who changed it last.
+--    security_invoker = the reader's own RLS applies, so only admins see rows. The phone app keeps using
+--    zones_geojson (schema.sql), which is not changed here.
+create or replace view admin_zones with (security_invoker = true) as
+  select z.id, z.name, z.zone_type, z.authority, z.rule_text, z.active_from, z.active_to, z.source_url,
+         z.is_active, z.updated_at, z.updated_by, a.email as updated_by_email,
+         st_asgeojson(z.boundary)::json as geometry
+  from zones z
+  left join admins a on a.user_id = z.updated_by;
+revoke all on admin_zones from anon, public;   -- Supabase grants new views to anon by default
+grant select on admin_zones to authenticated;
+
+-- 8. admin_upsert_zone(): create (p_id = null) or update one zone, with its boundary as GeoJSON.
+--    Needed because the REST API cannot write a PostGIS geometry from plain JSON.
+--    security invoker (the default): the admin policies above still apply on top of the is_admin() check.
+--    Returns the zone id. Errors are written for the admin to read in the portal.
+drop function if exists public.admin_upsert_zone(uuid, text, text, text, text, jsonb, date, date, text, boolean);
+create function public.admin_upsert_zone(
+  p_id          uuid,
+  p_name        text,
+  p_zone_type   text,
+  p_authority   text,
+  p_rule_text   text,
+  p_boundary    jsonb,          -- GeoJSON geometry: {"type":"Polygon"|"MultiPolygon","coordinates":[...]}
+  p_active_from date    default null,
+  p_active_to   date    default null,
+  p_source_url  text    default '',
+  p_is_active   boolean default true
+) returns uuid
+  language plpgsql set search_path = public, extensions
+as $$
+declare
+  g  geometry;
+  v_id uuid;
+begin
+  if not is_admin() then
+    raise exception 'Only admins can save zones.' using errcode = '42501';
+  end if;
+  if coalesce(trim(p_name), '') = '' then raise exception 'Zone name is required.'; end if;
+  if coalesce(trim(p_rule_text), '') = '' then raise exception 'Rule text (what the fisher is told) is required.'; end if;
+  if coalesce(trim(p_authority), '') = '' then raise exception 'Authority is required (e.g. LLDA, BFAR, LGU).'; end if;
+  if p_zone_type not in ('fish_sanctuary','fishpen_belt','fishcage_belt','navigational_lane','other') then
+    raise exception 'Zone type "%" is not allowed.', p_zone_type;
+  end if;
+  if p_active_from is not null and p_active_to is not null and p_active_to < p_active_from then
+    raise exception 'Active to (%) is before active from (%).', p_active_to, p_active_from;
+  end if;
+
+  begin
+    g := st_setsrid(st_geomfromgeojson(p_boundary::text), 4326);
+  exception when others then
+    raise exception 'The boundary is not valid GeoJSON: %', sqlerrm;
+  end;
+  if g is null or geometrytype(g) not in ('POLYGON','MULTIPOLYGON') then
+    raise exception 'The boundary must be a polygon (got %).', coalesce(geometrytype(g), 'nothing');
+  end if;
+  if not st_isvalid(g) then
+    raise exception 'The polygon is not valid: %. Move the points so the edges do not cross each other.', st_isvalidreason(g);
+  end if;
+  if st_xmin(g) < -180 or st_xmax(g) > 180 or st_ymin(g) < -90 or st_ymax(g) > 90 then
+    raise exception 'The polygon has points outside longitude -180..180 / latitude -90..90.';
+  end if;
+  g := st_multi(g);   -- the column is MultiPolygon; the phone reads both kinds
+
+  if p_id is null then
+    insert into zones (name, zone_type, authority, rule_text, boundary, active_from, active_to, source_url, is_active)
+    values (trim(p_name), p_zone_type, trim(p_authority), trim(p_rule_text), g, p_active_from, p_active_to,
+            coalesce(trim(p_source_url), ''), coalesce(p_is_active, true))
+    returning zones.id into v_id;
+  else
+    -- updated_at and updated_by are set by the triggers, so the phones download the change on their next sync
+    update zones set name = trim(p_name), zone_type = p_zone_type, authority = trim(p_authority),
+                     rule_text = trim(p_rule_text), boundary = g, active_from = p_active_from,
+                     active_to = p_active_to, source_url = coalesce(trim(p_source_url), ''),
+                     is_active = coalesce(p_is_active, true)
+    where zones.id = p_id
+    returning zones.id into v_id;
+    if v_id is null then raise exception 'Zone % was not found.', p_id; end if;
+  end if;
+  return v_id;
+end $$;
+revoke all on function public.admin_upsert_zone(uuid, text, text, text, text, jsonb, date, date, text, boolean) from public, anon;
+grant execute on function public.admin_upsert_zone(uuid, text, text, text, text, jsonb, date, date, text, boolean) to authenticated;
+
+-- Tell the REST API about the new view and function right away (otherwise it can take a minute).
+notify pgrst, 'reload schema';
