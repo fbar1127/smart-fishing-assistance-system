@@ -29,11 +29,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.isdayou.app.data.Species
 import com.isdayou.app.data.SpeciesRepository
+import com.isdayou.app.ui.theme.SectionLabel
+import com.isdayou.app.ui.theme.TouchTarget
 import java.util.Locale
 
 /** What the catch form hands back when the fisher taps Save. */
@@ -72,11 +73,11 @@ fun CatchFormDialog(
         title = { Text(if (initial == null) "Log a catch" else "Edit catch") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Species", fontWeight = FontWeight.SemiBold)
+                SectionLabel("Species")
                 if (species == null) {
                     Text("Species list could not be loaded.", color = MaterialTheme.colorScheme.error)
                 } else {
-                    OutlinedButton(onClick = { picking = true }, Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { picking = true }, Modifier.fillMaxWidth().heightIn(min = TouchTarget)) {
                         Text(speciesName ?: "Choose species")
                     }
                 }
@@ -97,9 +98,9 @@ fun CatchFormDialog(
                     supportingText = input.weightError?.takeIf { showErrors }?.let { { Text(it) } },
                 )
 
-                Text("Gear (optional)", fontWeight = FontWeight.SemiBold)
+                SectionLabel("Gear (optional)")
                 Box {
-                    OutlinedButton(onClick = { gearMenu = true }, Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { gearMenu = true }, Modifier.fillMaxWidth().heightIn(min = TouchTarget)) {
                         Text(Gear.byCode(gearCode)?.label ?: "Not given")
                     }
                     DropdownMenu(expanded = gearMenu, onDismissRequest = { gearMenu = false }) {
@@ -121,7 +122,7 @@ fun CatchFormDialog(
                 val id = speciesId
                 if (id != null && input.isValid) onSave(CatchFormResult(id, input, Gear.byCode(gearCode), notes))
                 else showErrors = true
-            }) { Text("Save") }
+            }, Modifier.heightIn(min = TouchTarget)) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
@@ -142,13 +143,14 @@ private fun SpeciesPickerDialog(species: SpeciesRepository, onDismiss: () -> Uni
                 if (shown.isEmpty()) Text("No species matches \"$query\".")
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(shown, key = { it.index }) { s ->
-                        Column(Modifier.fillMaxWidth().clickable { onPick(s) }.padding(vertical = 8.dp)) {
-                            Text(s.commonName, fontWeight = FontWeight.Bold)
+                        Column(Modifier.fillMaxWidth().heightIn(min = TouchTarget).clickable { onPick(s) }.padding(vertical = 8.dp)) {
+                            Text(s.commonName, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                             if (s.localNames.isNotEmpty()) {
-                                Text(s.localNames.joinToString(), style = MaterialTheme.typography.bodySmall)
+                                Text(s.localNames.joinToString(), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        HorizontalDivider()
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }

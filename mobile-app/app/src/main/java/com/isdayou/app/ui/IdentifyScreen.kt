@@ -7,25 +7,41 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,12 +49,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.isdayou.app.R
 import com.isdayou.app.data.SpeciesRepository
 import com.isdayou.app.log.LogRepository
 import com.isdayou.app.log.LogThisCatchButton
@@ -46,11 +66,22 @@ import com.isdayou.app.ml.BlurCheck
 import com.isdayou.app.ml.FishClassifier
 import com.isdayou.app.ml.Prediction
 import com.isdayou.app.sync.Advisory
+import com.isdayou.app.ui.theme.Badge
+import com.isdayou.app.ui.theme.IsdaCard
+import com.isdayou.app.ui.theme.NotSureBorder
+import com.isdayou.app.ui.theme.NotSureContainer
+import com.isdayou.app.ui.theme.OnNotSure
+import com.isdayou.app.ui.theme.ScreenTitle
+import com.isdayou.app.ui.theme.SectionLabel
+import com.isdayou.app.ui.theme.Space
+import com.isdayou.app.ui.theme.TealText
+import com.isdayou.app.ui.theme.TouchTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepository?) {
     val context = LocalContext.current
@@ -123,6 +154,7 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
     blurScore?.let { score ->
         AlertDialog(
             onDismissRequest = { blurScore = null },
+            icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = NotSureBorder) },
             title = { Text("Photo looks blurry") },
             text = {
                 Text("Blurry photos are identified less accurately. Hold the phone steady, use good light, " +
@@ -145,82 +177,199 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
         )
     }
 
+    // When a result arrives, scroll the result card up to the top, so the name and "Log this catch" are on screen,
+    // also on a small phone (the button sits right under the name and the species badge).
+    val resultCard = remember { BringIntoViewRequester() }
+    LaunchedEffect(result) { if (result != null) resultCard.bringIntoView() }
+
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(Space.screen),
+        verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
-        Text("Identify a fish", style = MaterialTheme.typography.headlineSmall)
-        Text("Photograph one fish, side view, filling most of the frame.")
+        ScreenTitle("Identify a fish")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { openCamera() }, enabled = !busy) { Text("Take photo") }
-            OutlinedButton(onClick = { openGallery() }, enabled = !busy) { Text("From gallery") }
+            Button(onClick = { openCamera() }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = TouchTarget)) {
+                Icon(painterResource(R.drawable.ic_camera), contentDescription = null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Take photo")
+            }
+            OutlinedButton(onClick = { openGallery() }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = TouchTarget)) {
+                Icon(painterResource(R.drawable.ic_gallery), contentDescription = null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("From gallery")
+            }
         }
-        photo?.let {
-            Image(it.asImageBitmap(), contentDescription = "Selected photo",
-                modifier = Modifier.fillMaxWidth().height(240.dp), contentScale = ContentScale.Crop)
+        if (photo == null && !busy) EmptyState()
+        // Large photo while checking it; with a result it moves into the result card as a thumbnail.
+        if (result == null) {
+            photo?.let {
+                Image(it.asImageBitmap(), contentDescription = "Selected photo",
+                    modifier = Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large),
+                    contentScale = ContentScale.Crop)
+            }
         }
         if (busy) {
             // DenseNet121 takes longer than the old model, so say what is happening (inference runs off the main thread).
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator()
-                Text("Identifying...")
+            IsdaCard {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                    Text("Identifying...", style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        error?.let { ErrorCard(it) }
         result?.let {
-            ResultCard(it, species, advisories, sharpness)
-            LogThisCatchButton(it, loggedId, species)
+            Box(Modifier.bringIntoViewRequester(resultCard)) {
+                ResultCard(it, photo, species, advisories, sharpness) { LogThisCatchButton(it, loggedId, species) }
+            }
+        }
+    }
+}
+
+/** Shown before the first photo: a small illustration and tips for a photo the model can read well. */
+@Composable
+private fun EmptyState() {
+    IsdaCard {
+        Image(painterResource(R.drawable.identify_empty), contentDescription = null,
+            modifier = Modifier.align(Alignment.CenterHorizontally).height(96.dp))
+        Text("Tips for a good photo", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        PHOTO_TIPS.forEach { tip ->
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = TealText,
+                    modifier = Modifier.padding(top = 2.dp).size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(tip, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Text("Works without internet. Your photo stays on this phone.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private val PHOTO_TIPS = listOf(
+    "One fish only, seen from the side",
+    "Fill most of the frame with the fish",
+    "Use good light, without strong shadows",
+    "Hold the phone steady and tap the fish to focus",
+)
+
+@Composable
+private fun ErrorCard(message: String) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+    ) {
+        Row(Modifier.padding(Space.card), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.width(8.dp))
+            Text(message)
         }
     }
 }
 
 @Composable
-private fun ResultCard(p: Prediction, species: SpeciesRepository?, advisories: List<Advisory>, sharpness: Double?) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val primary = p.primary
+private fun ResultCard(
+    p: Prediction,
+    photo: Bitmap?,
+    species: SpeciesRepository?,
+    advisories: List<Advisory>,
+    sharpness: Double?,
+    logButton: @Composable () -> Unit,
+) {
+    val primary = p.primary
+    // "Not sure" gets its own amber card with a thick border, so it never looks like a confident answer.
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (primary == null) NotSureContainer else MaterialTheme.colorScheme.surface,
+            contentColor = if (primary == null) OnNotSure else MaterialTheme.colorScheme.onSurface,
+        ),
+        border = if (primary == null) BorderStroke(2.dp, NotSureBorder)
+            else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                photo?.let {
+                    Image(it.asImageBitmap(), contentDescription = "Selected photo",
+                        modifier = Modifier.size(84.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Crop)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (primary != null) {
+                        Text(primary.label, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                        Badge("Confidence: ${pct(primary.probability)}", container = MaterialTheme.colorScheme.tertiaryContainer,
+                            content = MaterialTheme.colorScheme.onTertiaryContainer, icon = null)
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Warning, contentDescription = null, tint = NotSureBorder)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Not sure", style = MaterialTheme.typography.headlineSmall)
+                        }
+                        Text("Best guess: ${p.top.label} (${pct(p.top.probability)})", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
             if (primary != null) {
                 // Match by name, never by model output position (labels.txt is A–Z; species ids are stable).
                 val info = species?.byName(primary.label)
-                Text(primary.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Confidence: ${pct(primary.probability)}")
                 if (info == null) {
-                    Text("Details coming soon", style = MaterialTheme.typography.bodySmall)
+                    Text("Details coming soon", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     if (info.localNames.isNotEmpty()) Text("Local names: ${info.localNames.joinToString()}")
-                    if (info.scientificName.isNotBlank()) Text(info.scientificName, style = MaterialTheme.typography.bodySmall)
+                    if (info.scientificName.isNotBlank()) {
+                        Text(info.scientificName, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (info.advisoryType != "none") AdvisoryBanner(info.advisoryType, info.advisoryText)
-                    // Admin advisories for this species, matched by its stable id (info.index), not the model index.
-                    Advisories.forSpecies(advisories, info.index).forEach { AdvisoryCard(it) }
                 }
             } else {
-                Text("Not sure", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Best guess: ${p.top.label} (${pct(p.top.probability)}). Try a clearer photo: side view, good light, no blur.")
+                Text("Try a clearer photo: side view, good light, no blur.")
             }
             // p.top is the primary result when confident, and the best guess otherwise.
             if (p.top.label in SNAKEHEAD_LABELS) {
                 Text(SNAKEHEAD_NOTE, style = MaterialTheme.typography.bodySmall)
             }
+            logButton()
+            // Admin advisories for this species, matched by its stable id (info.index), not the model index.
+            primary?.let { species?.byName(it.label) }?.let { info ->
+                Advisories.forSpecies(advisories, info.index).forEach { AdvisoryCard(it) }
+            }
             if (p.alternatives.isNotEmpty()) {
-                Text("Other possible species:", fontWeight = FontWeight.SemiBold)
-                p.alternatives.forEach { Text("• ${it.label} — ${pct(it.probability)}") }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SectionLabel("Other possible species")
+                p.alternatives.forEach {
+                    Row {
+                        Text(it.label, Modifier.weight(1f))
+                        Text(pct(it.probability), fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
             Text("Identified on this phone in ${p.inferenceMs} ms (no internet needed)",
-                style = MaterialTheme.typography.bodySmall)
+                style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.85f))
             // Temporary, for calibrating the blur threshold (Step 6b). Remove before the demo.
             sharpness?.let {
                 Text("Photo sharpness: %.0f (blur limit %.0f)".format(it, BlurCheck.MIN_SHARPNESS),
-                    style = MaterialTheme.typography.bodySmall)
+                    style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.85f))
             }
         }
     }
 }
 
+/** The species' own advisory from species.json (e.g. invasive). Red, so it stays obvious. */
 @Composable
 private fun AdvisoryBanner(type: String, text: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-        Column(Modifier.padding(12.dp)) {
-            Text("Advisory: ${type.replaceFirstChar { it.uppercase() }} species", fontWeight = FontWeight.Bold)
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Badge("Advisory: ${type.replaceFirstChar { it.uppercase() }} species")
             if (text.isNotBlank()) Text(text)
         }
     }

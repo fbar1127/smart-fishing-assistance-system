@@ -12,6 +12,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,13 +25,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +78,11 @@ import com.isdayou.app.sync.SyncStatus
 import com.isdayou.app.ui.Advisories
 import com.isdayou.app.ui.AdvisoryCard
 import com.isdayou.app.ui.advisoriesInEffect
+import com.isdayou.app.ui.theme.IsdaCard
+import com.isdayou.app.ui.theme.Navy
+import com.isdayou.app.ui.theme.OceanBlue
+import com.isdayou.app.ui.theme.TealText
+import com.isdayou.app.ui.theme.TouchTarget
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -117,38 +132,58 @@ fun MapScreen(repository: ZoneRepository) {
     val advisories = advisoriesInEffect()   // from Room, so they show offline too (Step 9)
     var centerRequests by remember { mutableIntStateOf(0) }
 
-    Column(Modifier.fillMaxSize()) {
-        // Scrolls when there is a lot of text, so the map below always keeps most of the screen.
-        // Drawn above the map with its own background, so map tiles can never show through it.
-        Column(
-            Modifier.zIndex(1f).background(MaterialTheme.colorScheme.surface)
-                .heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            seedError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            when {
-                !hasPermission -> {
-                    Text("Location is off for IsdaYou. The map works, but the zone check needs your location.")
-                    Button(onClick = { askPermission.launch(locationPermissions) }) { Text("Allow location") }
+    // The panel above the map takes at most half the height (and 340 dp), so on a small phone the map stays usable.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val panelMax = minOf(340.dp, maxHeight * 0.5f)
+        Column(Modifier.fillMaxSize()) {
+            // Scrolls when there is a lot of text, so the map below always keeps most of the screen.
+            // Drawn above the map with its own background, so map tiles can never show through it.
+            // The zone warning comes first in the panel, so it is always at the top of the screen.
+            Column(
+                Modifier.zIndex(1f).fillMaxWidth().background(MaterialTheme.colorScheme.background)
+                    .heightIn(max = panelMax).verticalScroll(rememberScrollState()).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                seedError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                when {
+                    !hasPermission -> IsdaCard {
+                        Text("Location is off for IsdaYou. The map works, but the zone check needs your location.")
+                        Button(onClick = { askPermission.launch(locationPermissions) }, Modifier.heightIn(min = TouchTarget)) {
+                            Text("Allow location")
+                        }
+                    }
+                    me == null -> StatusLine(Icons.Filled.LocationOn, OceanBlue,
+                        "Finding your location… Make sure Location (GPS) is turned on.")
+                    inside.isEmpty() -> StatusLine(Icons.Filled.CheckCircle, TealText, "You are not inside any restricted zone.")
+                    else -> inside.forEach { ZoneBanner(it, Advisories.forZone(advisories, it.id)) }
                 }
-                me == null -> Text("Finding your location… Make sure Location (GPS) is turned on.")
-                inside.isEmpty() -> Text("You are not inside any restricted zone.")
-                else -> inside.forEach { ZoneBanner(it, Advisories.forZone(advisories, it.id)) }
+                GeneralAdvisories(Advisories.general(advisories))
+                ZoneAlertsSetup()
+                LastUpdated()
             }
-            GeneralAdvisories(Advisories.general(advisories))
-            ZoneAlertsSetup()
-            LastUpdated()
-        }
-        // The map gets the remaining height and may not draw outside its box (osmdroid draws past it while dragging).
-        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-            ZoneMap(shapes, me, centerRequests)
-            if (me != null) {
-                SmallFloatingActionButton(
-                    onClick = { centerRequests++ },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                ) { Icon(Icons.Filled.LocationOn, contentDescription = "Center on my location") }
+            // The map gets the remaining height and may not draw outside its box (osmdroid draws past it while dragging).
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                ZoneMap(shapes, me, centerRequests)
+                if (me != null) {
+                    FloatingActionButton(
+                        onClick = { centerRequests++ },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                        containerColor = Navy,
+                        contentColor = Color.White,
+                    ) { Icon(Icons.Filled.LocationOn, contentDescription = "Center on my location") }
+                }
             }
         }
+    }
+}
+
+/** One status line above the map, with a coloured icon. */
+@Composable
+private fun StatusLine(icon: ImageVector, tint: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = tint)
+        Spacer(Modifier.width(8.dp))
+        Text(text, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -183,7 +218,11 @@ private fun ZoneBanner(zone: Zone, advisories: List<Advisory>) {
         ),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Inside: ${zone.name} — ${zone.ruleText}", fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(Icons.Filled.Warning, contentDescription = "Warning", Modifier.size(28.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Inside: ${zone.name} — ${zone.ruleText}", style = MaterialTheme.typography.titleMedium)
+            }
             advisories.forEach { AdvisoryCard(it) }
         }
     }
@@ -194,7 +233,9 @@ private fun ZoneBanner(zone: Zone, advisories: List<Advisory>) {
 private fun GeneralAdvisories(advisories: List<Advisory>) {
     if (advisories.isEmpty()) return
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { open = !open }) {
+    TextButton(onClick = { open = !open }, Modifier.heightIn(min = TouchTarget)) {
+        Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.width(6.dp))
         Text("General advisories (${advisories.size}) — ${if (open) "hide" else "show"}", fontWeight = FontWeight.SemiBold)
     }
     if (open) advisories.forEach { AdvisoryCard(it) }
