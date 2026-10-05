@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -16,13 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -125,27 +124,29 @@ fun ZoneAlertsSetup() {
         }
         return
     }
+    // Compact: text on the left, a small "Turn on" on the right, so the panel above the map stays short.
     IsdaCard {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Zone alerts when the app is closed: Off", style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary)
-            val missing = buildList {
-                if (!precise) add("precise location")
-                if (!notifications) add("notifications")
-                if (!background) add("location \"Allow all the time\"")
-            }
-            Text("Needs: ${missing.joinToString()}", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { showExplanation = true }, Modifier.heightIn(min = TouchTarget)) { Text("Turn on") }
-                if (asked.isNotEmpty()) {
-                    // Android stops showing the prompt after two "Don't allow" answers; then only Settings works.
-                    OutlinedButton(modifier = Modifier.heightIn(min = TouchTarget), onClick = {
-                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", context.packageName, null)))
-                    }) { Text("Open settings") }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Background zone alerts: Off", style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary)
+                val missing = buildList {
+                    if (!precise) add("precise location")
+                    if (!notifications) add("notifications")
+                    if (!background) add("location \"Allow all the time\"")
                 }
+                Text("Needs: ${missing.joinToString()}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { showExplanation = true }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Turn on") }
+        }
+        if (asked.isNotEmpty()) {
+            // Android stops showing the prompt after two "Don't allow" answers; then only Settings works.
+            TextButton(modifier = Modifier.heightIn(min = TouchTarget), onClick = {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null)))
+            }) { Text("Open settings") }
         }
     }
 }

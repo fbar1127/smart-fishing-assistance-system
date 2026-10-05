@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -29,6 +30,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -81,27 +83,35 @@ fun LogScreen(species: SpeciesRepository?) {
     Column(Modifier.padding(horizontal = Space.screen).padding(top = Space.screen),
         verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         ScreenTitle("My log")
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Privacy line on its own full-width row, the settings button on the row below.
+        Row(verticalAlignment = Alignment.Top) {
             Icon(if (sharing?.shareLogs == true) Icons.Filled.Share else Icons.Filled.Lock, contentDescription = null,
-                tint = TealText, modifier = Modifier.size(18.dp))
+                tint = TealText, modifier = Modifier.padding(top = 1.dp).size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(if (sharing?.shareLogs == true) SHARING_NOTE else PRIVACY_NOTE,
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f))
-            TextButton(onClick = { settings = true }, Modifier.heightIn(min = TouchTarget)) { Text("Sharing settings") }
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedButton(onClick = { settings = true }, Modifier.heightIn(min = TouchTarget)) {
+            Icon(Icons.Filled.Settings, contentDescription = null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Sharing settings")
         }
         TabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.primary) {
             LOG_TABS.forEachIndexed { i, title ->
                 Tab(selected = tab == i, onClick = { tab = i }, Modifier.heightIn(min = TouchTarget),
                     unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    text = { Text(title, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Medium) })
+                    text = {
+                        Text(title, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1, softWrap = false)
+                    })
             }
         }
         if (tab == 0) CatchesTab(repo, species) else IdentificationsTab(repo, species)
     }
 }
 
-private val LOG_TABS = listOf("Catches", "Identifications")
+// Short labels, so both tabs fit on one line at 360 dp without breaking a word.
+private val LOG_TABS = listOf("Catches", "Identified")
 
 @Composable
 private fun CatchesTab(repo: LogRepository, species: SpeciesRepository?) {

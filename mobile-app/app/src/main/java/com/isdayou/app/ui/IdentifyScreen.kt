@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.isdayou.app.BuildConfig
 import com.isdayou.app.R
 import com.isdayou.app.data.SpeciesRepository
 import com.isdayou.app.log.LogRepository
@@ -187,16 +188,17 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
         verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
         ScreenTitle("Identify a fish")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { openCamera() }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = TouchTarget)) {
+        // Full-width and stacked, so each label stays on one line on a small phone.
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { openCamera() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) {
                 Icon(painterResource(R.drawable.ic_camera), contentDescription = null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Take photo")
+                Text("Take photo", maxLines = 1)
             }
-            OutlinedButton(onClick = { openGallery() }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = TouchTarget)) {
+            OutlinedButton(onClick = { openGallery() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) {
                 Icon(painterResource(R.drawable.ic_gallery), contentDescription = null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("From gallery")
+                Text("From gallery", maxLines = 1)
             }
         }
         if (photo == null && !busy) EmptyState()
@@ -347,10 +349,12 @@ private fun ResultCard(
                     }
                 }
             }
-            Text("Identified on this phone in ${p.inferenceMs} ms (no internet needed)",
+            // Timing and sharpness are for the team (debug builds); fishers see only that it ran offline.
+            Text(if (BuildConfig.DEBUG) "Identified on this phone in ${p.inferenceMs} ms (no internet needed)"
+                else "Identified on this phone (no internet needed)",
                 style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.85f))
-            // Temporary, for calibrating the blur threshold (Step 6b). Remove before the demo.
-            sharpness?.let {
+            // For calibrating the blur threshold (Step 6b). Debug builds only.
+            if (BuildConfig.DEBUG) sharpness?.let {
                 Text("Photo sharpness: %.0f (blur limit %.0f)".format(it, BlurCheck.MIN_SHARPNESS),
                     style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.85f))
             }
