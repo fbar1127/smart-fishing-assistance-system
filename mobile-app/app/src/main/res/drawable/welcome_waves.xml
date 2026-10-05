@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lake waves for the welcome screen, same shapes as the web portal login (AuthShell.tsx). Stretched to the screen width. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="120dp"
+    android:viewportWidth="1440"
+    android:viewportHeight="160">
+    <path
+        android:fillColor="#4CCBC6"
+        android:fillAlpha="0.28"
+        android:pathData="M0,62 C160,30 320,30 480,58 S800,92 960,62 S1280,26 1440,52 V160 H0 Z" />
+    <path
+        android:fillColor="#1E6BA8"
+        android:fillAlpha="0.22"
+        android:pathData="M0,92 C180,66 340,70 520,92 S860,118 1040,92 S1300,64 1440,84 V160 H0 Z" />
+    <path
+        android:fillColor="#143D6B"
+        android:fillAlpha="0.16"
+        android:pathData="M0,122 C200,104 380,110 560,124 S920,142 1100,124 S1340,104 1440,116 V160 H0 Z" />
+</vector>

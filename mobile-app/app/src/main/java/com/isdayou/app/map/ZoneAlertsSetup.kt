@@ -9,14 +9,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +42,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.isdayou.app.geo.ZoneAlerts
+import com.isdayou.app.ui.theme.IsdaCard
+import com.isdayou.app.ui.theme.TealText
+import com.isdayou.app.ui.theme.TouchTarget
 import kotlinx.coroutines.launch
 
 /**
@@ -85,6 +94,7 @@ fun ZoneAlertsSetup() {
     if (showExplanation) {
         AlertDialog(
             onDismissRequest = { showExplanation = false },
+            icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
             title = { Text("Zone alerts when the app is closed") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -107,28 +117,36 @@ fun ZoneAlertsSetup() {
     }
 
     if (precise && background && notifications) {
-        Text("Background zone alerts: On", style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Notifications, contentDescription = null, tint = TealText, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Background zone alerts: On", style = MaterialTheme.typography.bodySmall)
+        }
         return
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Zone alerts when the app is closed: Off", fontWeight = FontWeight.Bold)
-            val missing = buildList {
-                if (!precise) add("precise location")
-                if (!notifications) add("notifications")
-                if (!background) add("location \"Allow all the time\"")
-            }
-            Text("Needs: ${missing.joinToString()}", style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { showExplanation = true }) { Text("Turn on") }
-                if (asked.isNotEmpty()) {
-                    // Android stops showing the prompt after two "Don't allow" answers; then only Settings works.
-                    OutlinedButton(onClick = {
-                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", context.packageName, null)))
-                    }) { Text("Open settings") }
+    // Compact: text on the left, a small "Turn on" on the right, so the panel above the map stays short.
+    IsdaCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Background zone alerts: Off", style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary)
+                val missing = buildList {
+                    if (!precise) add("precise location")
+                    if (!notifications) add("notifications")
+                    if (!background) add("location \"Allow all the time\"")
                 }
+                Text("Needs: ${missing.joinToString()}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { showExplanation = true }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Turn on") }
+        }
+        if (asked.isNotEmpty()) {
+            // Android stops showing the prompt after two "Don't allow" answers; then only Settings works.
+            TextButton(modifier = Modifier.heightIn(min = TouchTarget), onClick = {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null)))
+            }) { Text("Open settings") }
         }
     }
 }

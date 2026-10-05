@@ -1,5 +1,6 @@
 package com.isdayou.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.isdayou.app.sync.Advisory
+import com.isdayou.app.ui.theme.Badge
 import com.isdayou.app.sync.ReferenceDatabase
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -71,12 +73,14 @@ fun AdvisoryCard(a: Advisory, modifier: Modifier = Modifier) {
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
         ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Badge(Advisories.typeLabel(a.advisoryType))
             Text(a.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(Advisories.typeLabel(a.advisoryType), style = MaterialTheme.typography.labelLarge)
             if (a.body.isNotBlank()) Text(a.body, style = MaterialTheme.typography.bodyMedium)
-            Text(Advisories.validText(a.validFrom, a.validTo), style = MaterialTheme.typography.bodySmall)
+            Text(Advisories.validText(a.validFrom, a.validTo), style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold)
             if (a.authority.isNotBlank()) Text("Issued by: ${a.authority}", style = MaterialTheme.typography.bodySmall)
         }
     }

@@ -7,6 +7,7 @@ local.properties
 .idea/
 captures/
 .externalNativeBuild/
+mobile-app/.kotlin/
 .cxx/
 *.apk
 *.aab

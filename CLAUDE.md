@@ -15,6 +15,10 @@ If code and manuscript disagree, stop and ask the user before changing either.
 - **Design-portal exception (Troy):** the web admin visual redesign (theme in `web-admin/src/styles.css`, `theme.ts`, `icons.tsx`, `nav.ts`,
   `web-admin/public/`, the auth pages `Login.tsx`, `ForgotPassword.tsx`, `ResetPassword.tsx`, `AuthShell.tsx` and the
   layout in `App.tsx`) was done by Troy with Diana's agreement. Data, queries and RLS in her pages stay hers.
+- **Design-app exception (Troy):** the Android app visual redesign (theme in `ui/theme/`, `ui/WelcomeScreen.kt`,
+  `ui/FirstLaunch.kt`, splash screen, `res/font/`, `res/drawable*`, the monochrome launcher layer) was done by Troy with
+  Diana's agreement. It included styling-only edits in her `log/LogScreen.kt`, `log/CatchForm.kt` and `log/LogThisCatch.kt`;
+  their logic stays hers.
 - Only edit files in the current user's area. If a change is needed in the other person's files, say so instead.
 
 ## Never break these rules
