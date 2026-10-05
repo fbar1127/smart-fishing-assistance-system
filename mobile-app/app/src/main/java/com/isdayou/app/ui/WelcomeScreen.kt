@@ -52,8 +52,8 @@ fun WelcomeScreen(onGetStarted: () -> Unit) {
             Text("Identify · Protect · Sustain", style = MaterialTheme.typography.titleMedium, color = TealText,
                 textAlign = TextAlign.Center)
             Text(
-                "Take a photo of a fish to learn what it is, and get warned about restricted zones " +
-                    "and lake advisories on Laguna de Bay. Works even without internet.",
+                "Take a photo of a fish to learn what it is, and get warned about restricted fishing zones " +
+                    "and fisheries advisories. Works even without internet.",
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
             )

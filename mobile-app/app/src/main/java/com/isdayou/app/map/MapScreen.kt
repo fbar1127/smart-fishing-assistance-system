@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -35,6 +37,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,10 +54,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -132,25 +137,25 @@ fun MapScreen(repository: ZoneRepository) {
     val advisories = advisoriesInEffect()   // from Room, so they show offline too (Step 9)
     var centerRequests by remember { mutableIntStateOf(0) }
 
-    // The panel above the map takes at most half the height (and 340 dp), so on a small phone the map stays usable.
+    // The panel above the map grows to fit its cards, but the map always keeps at least 160 dp (and 35 % on tall phones).
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val panelMax = minOf(340.dp, maxHeight * 0.5f)
+        val panelMax = minOf(maxHeight - 160.dp, maxHeight * 0.65f)
         Column(Modifier.fillMaxSize()) {
             // Scrolls when there is a lot of text, so the map below always keeps most of the screen.
             // Drawn above the map with its own background, so map tiles can never show through it.
             // The zone warning comes first in the panel, so it is always at the top of the screen.
+            val panelScroll = rememberScrollState()
+            Box(Modifier.zIndex(1f).fillMaxWidth().heightIn(max = panelMax).background(MaterialTheme.colorScheme.background)) {
             Column(
-                Modifier.zIndex(1f).fillMaxWidth().background(MaterialTheme.colorScheme.background)
-                    .heightIn(max = panelMax).verticalScroll(rememberScrollState()).padding(12.dp),
+                Modifier.fillMaxWidth().verticalScroll(panelScroll).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 seedError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {
                     !hasPermission -> IsdaCard {
-                        Text("Location is off for IsdaYou. The map works, but the zone check needs your location.")
-                        Button(onClick = { askPermission.launch(locationPermissions) }, Modifier.heightIn(min = TouchTarget)) {
-                            Text("Allow location")
-                        }
+                        Text("Location is off for IsdaYou. The map works, but the zone check needs your location.",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = { askPermission.launch(locationPermissions) }) { Text("Allow location") }
                     }
                     me == null -> StatusLine(Icons.Filled.LocationOn, OceanBlue,
                         "Finding your location… Make sure Location (GPS) is turned on.")
@@ -161,6 +166,24 @@ fun MapScreen(repository: ZoneRepository) {
                 ZoneAlertsSetup()
                 LastUpdated()
             }
+            // When the panel has more below, fade its bottom and show an arrow, so it never looks cut off.
+            // (Ignores the last bit of padding, so the hint only shows when real content is hidden.)
+            // maxValue is Int.MAX_VALUE until the panel has been measured once.
+            val hiddenBelow = panelScroll.maxValue != Int.MAX_VALUE &&
+                panelScroll.maxValue - panelScroll.value > with(LocalDensity.current) { 16.dp.toPx() }
+            if (hiddenBelow) {
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background))),
+                    contentAlignment = Alignment.BottomEnd,
+                ) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Scroll for more", Modifier.padding(end = 12.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            }
+            // Clear edge between the panel and the map; the map starts below it.
+            HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.outlineVariant)
             // The map gets the remaining height and may not draw outside its box (osmdroid draws past it while dragging).
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 ZoneMap(shapes, me, centerRequests)
