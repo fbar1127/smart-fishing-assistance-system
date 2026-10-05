@@ -4,13 +4,20 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -27,6 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.isdayou.app.ui.theme.IsdaCard
+import com.isdayou.app.ui.theme.ScreenTitle
+import com.isdayou.app.ui.theme.SectionLabel
+import com.isdayou.app.ui.theme.Space
+import com.isdayou.app.ui.theme.TouchTarget
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -73,16 +85,20 @@ fun SettingsScreen(onBack: () -> Unit) {
     var confirmOff by remember { mutableStateOf(false) }
 
     Column(
-        Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(Space.screen),
+        verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
-        TextButton(onClick = onBack) { Text("← Back to log") }
-        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+        TextButton(onClick = onBack, Modifier.heightIn(min = TouchTarget)) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Back to log")
+        }
+        ScreenTitle("Settings")
 
-        Card(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        IsdaCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Share my logs", fontWeight = FontWeight.Bold)
+                    Text("Share my logs", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     val c = consent
                     Text(
                         when {
@@ -92,6 +108,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                             else -> "Off. Your logs stay on this phone."
                         },
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Switch(
@@ -108,22 +125,30 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
             if (c.deleteRequested) {
                 Text("Deleting what you shared from the server. This finishes when you have internet.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.SemiBold)
             }
         }
 
-        Text("Why share?", fontWeight = FontWeight.Bold)
-        Text(ConsentText.WHY)
-        Text("What is shared", fontWeight = FontWeight.Bold)
-        ConsentText.SHARED.forEach { Text("• $it") }
-        Text("What is never shared", fontWeight = FontWeight.Bold)
-        ConsentText.NOT_SHARED.forEach { Text("• $it") }
-        Text(ConsentText.LAW, style = MaterialTheme.typography.bodySmall)
+        IsdaCard {
+            SectionLabel("Why share?")
+            Text(ConsentText.WHY)
+        }
+        IsdaCard {
+            SectionLabel("What is shared")
+            ConsentText.SHARED.forEach { Text("• $it") }
+        }
+        IsdaCard {
+            SectionLabel("What is never shared")
+            ConsentText.NOT_SHARED.forEach { Text("• $it") }
+        }
+        Text(ConsentText.LAW, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     confirmOn?.let { (catches, identifications) ->
         AlertDialog(
             onDismissRequest = { confirmOn = null },
+            icon = { Icon(Icons.Filled.Share, contentDescription = null) },
             title = { Text(ConsentText.CONFIRM_TITLE) },
             text = { Text(ConsentText.confirmBody(catches, identifications)) },
             confirmButton = { TextButton(onClick = { repo.setSharing(true); confirmOn = null }) { Text("Yes, share") } },
@@ -134,6 +159,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         var alsoDelete by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { confirmOff = false },
+            icon = { Icon(Icons.Filled.Lock, contentDescription = null) },
             title = { Text("Stop sharing?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

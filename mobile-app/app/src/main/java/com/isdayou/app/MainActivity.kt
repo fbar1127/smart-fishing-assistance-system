@@ -1,9 +1,12 @@
 package com.isdayou.app
 
+import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -13,17 +16,24 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.isdayou.app.data.SpeciesRepository
 import com.isdayou.app.geo.ZoneAlerts
@@ -32,10 +42,17 @@ import com.isdayou.app.log.LogScreen
 import com.isdayou.app.map.MapScreen
 import com.isdayou.app.ml.FishClassifier
 import com.isdayou.app.sync.DownloadSync
+import com.isdayou.app.ui.FirstLaunch
 import com.isdayou.app.ui.IdentifyScreen
 import com.isdayou.app.ui.LibraryScreen
+import com.isdayou.app.ui.WelcomeScreen
+import com.isdayou.app.ui.theme.Aqua
+import com.isdayou.app.ui.theme.BrandTopBar
+import com.isdayou.app.ui.theme.GrayText
 import com.isdayou.app.ui.theme.IsdaYouTheme
+import com.isdayou.app.ui.theme.Navy
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -45,11 +62,26 @@ class MainActivity : ComponentActivity() {
     private val species: Result<SpeciesRepository> by lazy { runCatching { SpeciesRepository(this) } }
     private val zones: ZoneRepository by lazy { ZoneRepository(this) }
 
+    /** null until the first-launch flag is read (a few ms); then true = show the welcome screen. */
+    private val showWelcome = MutableStateFlow<Boolean?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The splash waits only for the first-launch flag, never for the network or the model (NFR-002).
+        installSplashScreen().setKeepOnScreenCondition { showWelcome.value == null }
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch { FirstLaunch.showWelcome(applicationContext).collect { showWelcome.value = it } }
         val openMap = intent.getBooleanExtra(ZoneAlerts.EXTRA_OPEN_MAP, false)   // tapped a zone alert
         setContent {
-            IsdaYouTheme { App(classifier, species, zones, initialTab = if (openMap) MAP_TAB else 0) }
+            IsdaYouTheme {
+                val welcome by showWelcome.collectAsState()
+                // Light status bar icons on the navy top bar; dark icons on the light welcome screen.
+                LaunchedEffect(welcome) { systemBars(darkIcons = welcome == true) }
+                when (welcome) {
+                    null -> Unit   // the splash screen is still showing
+                    true -> WelcomeScreen(onGetStarted = { lifecycleScope.launch { FirstLaunch.markDone(applicationContext) } })
+                    false -> App(classifier, species, zones, initialTab = if (openMap) MAP_TAB else 0)
+                }
+            }
         }
         // Step 5a: refresh zones, species and advisories from Supabase once online. Offline, the cached data is used.
         DownloadSync.start(applicationContext)
@@ -59,6 +91,15 @@ class MainActivity : ComponentActivity() {
             runCatching { zones.seedBundled() }   // a bad zones.geojson is reported on the Map tab
             zones.zones.collect { runCatching { ZoneAlerts.register(applicationContext) } }
         }
+    }
+
+    /** Draws behind the system bars (the top bar and bottom navigation pad themselves). */
+    private fun systemBars(darkIcons: Boolean) {
+        enableEdgeToEdge(
+            statusBarStyle = if (darkIcons) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            else SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
     }
 
     /** Every model label should have a species.json entry; missing ones show "Details coming soon" (Step 7). */
@@ -90,14 +131,22 @@ private val tabs = listOf(
 private fun App(classifier: Result<FishClassifier>, species: Result<SpeciesRepository>, zones: ZoneRepository, initialTab: Int) {
     var selected by rememberSaveable { mutableIntStateOf(initialTab) }
     Scaffold(
+        topBar = { BrandTopBar() },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                 tabs.forEachIndexed { i, tab ->
                     NavigationBarItem(
                         selected = selected == i,
                         onClick = { selected = i },
                         icon = { Icon(tab.icon, contentDescription = tab.title) },
-                        label = { Text(tab.title) },
+                        label = { Text(tab.title, fontWeight = if (selected == i) FontWeight.Bold else FontWeight.Medium) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Navy,
+                            selectedTextColor = Navy,
+                            indicatorColor = Aqua.copy(alpha = 0.45f),   // navy on it: 8.4:1
+                            unselectedIconColor = GrayText,
+                            unselectedTextColor = GrayText,
+                        ),
                     )
                 }
             }

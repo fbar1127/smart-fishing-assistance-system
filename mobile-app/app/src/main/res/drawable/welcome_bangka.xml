@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Philippine outrigger boat (bangka) riding the middle wave; same drawing as the web portal login. Keeps its shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="112dp"
+    android:height="62dp"
+    android:viewportWidth="200"
+    android:viewportHeight="110">
+    <!-- sail and mast -->
+    <path
+        android:pathData="M100,18 V76"
+        android:strokeColor="#143D6B"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#4CCBC6"
+        android:pathData="M104,22 L104,68 L146,68 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M96,30 L96,68 L70,68 Z"
+        android:strokeColor="#1E6BA8"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round" />
+    <!-- outrigger arms (arched bamboo) reaching down to the float -->
+    <path
+        android:pathData="M58,76 C52,62 36,66 30,90 M142,76 C148,62 164,66 170,90"
+        android:strokeColor="#0B2E4A"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+    <!-- float (katig) -->
+    <path
+        android:fillColor="#0B2E4A"
+        android:pathData="M24.5,88 H175.5 A2.5,2.5 0 0,1 175.5,93 H24.5 A2.5,2.5 0 0,1 24.5,88 Z" />
+    <!-- hull with upturned bow and stern -->
+    <path
+        android:fillColor="#143D6B"
+        android:pathData="M6,64 C14,70 22,74 40,78 L160,78 C178,74 186,70 196,60 L190,62 C178,70 168,72 150,72 L50,72 C32,72 20,70 6,64 Z" />
+    <path
+        android:fillColor="#143D6B"
+        android:pathData="M40,78 L160,78 C152,88 140,92 128,92 L72,92 C60,92 48,88 40,78 Z" />
+    <path
+        android:pathData="M44,81 L156,81"
+        android:strokeColor="#0F9D8E"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+</vector>

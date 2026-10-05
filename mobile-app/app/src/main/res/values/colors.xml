@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- IsdaYou palette. The Compose colour scheme is in ui/theme/Color.kt; these are for the window and splash. -->
+    <color name="isdayou_navy">#FF143D6B</color>
+    <color name="isdayou_light_blue">#FFEAF4FB</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
