@@ -65,6 +65,7 @@ import com.isdayou.app.log.LogRepository
 import com.isdayou.app.log.LogThisCatchButton
 import com.isdayou.app.ml.BlurCheck
 import com.isdayou.app.ml.FishClassifier
+import com.isdayou.app.ml.ModelState
 import com.isdayou.app.ml.Prediction
 import com.isdayou.app.sync.Advisory
 import com.isdayou.app.ui.theme.Badge
@@ -84,7 +85,7 @@ import java.io.File
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepository?) {
+fun IdentifyScreen(model: ModelState<FishClassifier>, onRetryModel: () -> Unit, species: SpeciesRepository?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var photo by remember { mutableStateOf<Bitmap?>(null) }
@@ -114,10 +115,7 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
     }
 
     fun analyze(uri: Uri) {
-        val model = classifier.getOrElse {
-            error = "Model not loaded: ${it.message}\nCopy species_classifier.tflite and labels.txt into app/src/main/assets."
-            return
-        }
+        val classifier = (model as? ModelState.Ready)?.model ?: return   // the buttons are disabled until it is ready
         busy = true; error = null; result = null; blurScore = null; sharpness = null
         scope.launch {
             try {
@@ -130,7 +128,7 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
                     blurScore = score
                     busy = false
                 } else {
-                    identify(model, bmp)
+                    identify(classifier, bmp)
                 }
             } catch (e: Exception) {
                 error = "Could not read the photo: ${e.message}"
@@ -170,9 +168,9 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
             dismissButton = {
                 TextButton(onClick = {
                     blurScore = null
-                    val model = classifier.getOrNull()
+                    val classifier = (model as? ModelState.Ready)?.model
                     val bmp = photo
-                    if (model != null && bmp != null) identify(model, bmp)
+                    if (classifier != null && bmp != null) identify(classifier, bmp)
                 }) { Text("Continue anyway") }
             },
         )
@@ -188,14 +186,30 @@ fun IdentifyScreen(classifier: Result<FishClassifier>, species: SpeciesRepositor
         verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
         ScreenTitle("Identify a fish")
+        // The model loads in the background when the app opens; the photo buttons wait until it is ready.
+        val ready = model is ModelState.Ready
+        when (model) {
+            ModelState.Loading -> IsdaCard {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("Preparing fish identifier…", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            is ModelState.Failed -> {
+                ErrorCard("Fish identifier not loaded: ${model.message}\n" +
+                    "Copy species_classifier.tflite and labels.txt into app/src/main/assets.")
+                Button(onClick = onRetryModel, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) { Text("Try again") }
+            }
+            is ModelState.Ready -> Unit
+        }
         // Full-width and stacked, so each label stays on one line on a small phone.
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { openCamera() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) {
+            Button(onClick = { openCamera() }, enabled = ready && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) {
                 Icon(painterResource(R.drawable.ic_camera), contentDescription = null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Take photo", maxLines = 1)
             }
-            OutlinedButton(onClick = { openGallery() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) {
+            OutlinedButton(onClick = { openGallery() }, enabled = ready && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) {
                 Icon(painterResource(R.drawable.ic_gallery), contentDescription = null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("From gallery", maxLines = 1)

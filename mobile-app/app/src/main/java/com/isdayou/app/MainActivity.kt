@@ -41,6 +41,9 @@ import com.isdayou.app.geo.ZoneRepository
 import com.isdayou.app.log.LogScreen
 import com.isdayou.app.map.MapScreen
 import com.isdayou.app.ml.FishClassifier
+import com.isdayou.app.ml.ModelLoader
+import com.isdayou.app.ml.ModelState
+import com.isdayou.app.ml.SharedClassifier
 import com.isdayou.app.sync.DownloadSync
 import com.isdayou.app.ui.FirstLaunch
 import com.isdayou.app.ui.IdentifyScreen
@@ -53,12 +56,13 @@ import com.isdayou.app.ui.theme.IsdaYouTheme
 import com.isdayou.app.ui.theme.Navy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    // Loaded once. If a file is missing, the error is shown on screen instead of crashing.
-    private val classifier: Result<FishClassifier> by lazy { runCatching { FishClassifier(this) } }
+    // The model loads in the background (SharedClassifier); a missing file is shown on screen instead of crashing.
+    private lateinit var classifier: ModelLoader<FishClassifier>
     private val species: Result<SpeciesRepository> by lazy { runCatching { SpeciesRepository(this) } }
     private val zones: ZoneRepository by lazy { ZoneRepository(this) }
 
@@ -69,6 +73,7 @@ class MainActivity : ComponentActivity() {
         // The splash waits only for the first-launch flag, never for the network or the model (NFR-002).
         installSplashScreen().setKeepOnScreenCondition { showWelcome.value == null }
         super.onCreate(savedInstanceState)
+        classifier = SharedClassifier.start(applicationContext)   // off the main thread, while the splash shows
         lifecycleScope.launch { FirstLaunch.showWelcome(applicationContext).collect { showWelcome.value = it } }
         val openMap = intent.getBooleanExtra(ZoneAlerts.EXTRA_OPEN_MAP, false)   // tapped a zone alert
         setContent {
@@ -104,14 +109,9 @@ class MainActivity : ComponentActivity() {
 
     /** Every model label should have a species.json entry; missing ones show "Details coming soon" (Step 7). */
     private fun warnMissingSpecies() = lifecycleScope.launch(Dispatchers.IO) {
-        val model = classifier.getOrNull() ?: return@launch
+        val model = (classifier.state.first { it !is ModelState.Loading } as? ModelState.Ready)?.model ?: return@launch
         val repo = species.getOrNull() ?: return@launch
         repo.missingLabels(model.labels).forEach { Log.w(TAG, "labels.txt \"$it\" has no species.json entry") }
-    }
-
-    override fun onDestroy() {
-        classifier.getOrNull()?.close()
-        super.onDestroy()
     }
 }
 
@@ -128,8 +128,9 @@ private val tabs = listOf(
 )
 
 @Composable
-private fun App(classifier: Result<FishClassifier>, species: Result<SpeciesRepository>, zones: ZoneRepository, initialTab: Int) {
+private fun App(classifier: ModelLoader<FishClassifier>, species: Result<SpeciesRepository>, zones: ZoneRepository, initialTab: Int) {
     var selected by rememberSaveable { mutableIntStateOf(initialTab) }
+    val model by classifier.state.collectAsState()
     Scaffold(
         topBar = { BrandTopBar() },
         bottomBar = {
@@ -154,7 +155,7 @@ private fun App(classifier: Result<FishClassifier>, species: Result<SpeciesRepos
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (selected) {
-                0 -> IdentifyScreen(classifier, species.getOrNull())
+                0 -> IdentifyScreen(model, onRetryModel = classifier::load, species = species.getOrNull())
                 1 -> LibraryScreen(species)
                 MAP_TAB -> MapScreen(zones)
                 else -> LogScreen(species.getOrNull())
