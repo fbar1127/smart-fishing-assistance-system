@@ -49,12 +49,16 @@ object Conservation {
     }
 }
 
-class SpeciesRepository(entries: List<Species>) {
+/**
+ * [labelNames] maps a species id to the name labels.txt is matched against. Empty = each species' own commonName.
+ * [withSynced] passes the species.json names, so a name changed in the portal never breaks the label mapping.
+ */
+class SpeciesRepository(entries: List<Species>, private val labelNames: Map<Int, String> = emptyMap()) {
     constructor(context: Context) : this(parse(context.assets.open("species.json").bufferedReader().readText()))
 
     val all: List<Species> = entries.sortedBy { it.index }
 
-    private val byKey: Map<String, Species> = all.associateBy { key(it.commonName) }
+    private val byKey: Map<String, Species> = all.associateBy { key(labelNames[it.index] ?: it.commonName) }
 
     /** Species by its stable id (species.json `index` = Supabase `species.id`). */
     fun byIndex(index: Int): Species? = all.firstOrNull { it.index == index }
@@ -66,18 +70,16 @@ class SpeciesRepository(entries: List<Species>) {
     fun missingLabels(labels: List<String>): List<String> = labels.filter { byName(it) == null }
 
     /**
-     * The same species with the conservation status downloaded from Supabase (cached in Room), matched by stable id.
-     * Only the conservation fields are taken; species without a synced row keep the species.json values.
+     * species.json with the admins' edits downloaded from Supabase (cached in Room) on top, matched by stable id.
+     * Every non-empty synced field replaces the bundled one; an empty field keeps species.json, so a fresh install
+     * with no sync still works offline. Species without a synced row stay as in species.json, and synced ids that
+     * species.json does not have are ignored. Labels are still matched by the species.json names.
      */
-    fun withConservation(synced: List<Species>): SpeciesRepository {
+    fun withSynced(synced: List<Species>): SpeciesRepository {
         if (synced.isEmpty()) return this
         val byId = synced.associateBy { it.index }
-        return SpeciesRepository(all.map { s ->
-            byId[s.index]?.let {
-                s.copy(conservationStatus = it.conservationStatus, conservationNote = it.conservationNote,
-                    conservationSource = it.conservationSource)
-            } ?: s
-        })
+        return SpeciesRepository(all.map { s -> byId[s.index]?.let { s.overlaidWith(it) } ?: s },
+            labelNames = all.associate { it.index to (labelNames[it.index] ?: it.commonName) })
     }
 
     companion object {
@@ -86,5 +88,22 @@ class SpeciesRepository(entries: List<Species>) {
         fun parse(text: String): List<Species> = json.decodeFromString(text)
 
         private fun key(name: String) = name.trim().lowercase()
+
+        private fun pick(synced: String, bundled: String) = synced.takeIf { it.isNotBlank() } ?: bundled
+
+        private fun Species.overlaidWith(r: Species) = copy(
+            commonName = pick(r.commonName, commonName),
+            scientificName = pick(r.scientificName, scientificName),
+            localNames = r.localNames.filter { it.isNotBlank() }.ifEmpty { localNames },
+            description = pick(r.description, description),
+            habitat = pick(r.habitat, habitat),
+            averageSize = pick(r.averageSize, averageSize),
+            advisoryType = pick(r.advisoryType, advisoryType),
+            advisoryText = pick(r.advisoryText, advisoryText),
+            source = pick(r.source, source),
+            conservationStatus = pick(r.conservationStatus, conservationStatus),
+            conservationNote = pick(r.conservationNote, conservationNote),
+            conservationSource = pick(r.conservationSource, conservationSource),
+        )
     }
 }

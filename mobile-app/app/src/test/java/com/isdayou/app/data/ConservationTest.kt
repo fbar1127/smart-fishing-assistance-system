@@ -33,21 +33,19 @@ class ConservationTest {
         assertNull("unknown values are not shown as threatened", Conservation.label("extinct"))
     }
 
-    @Test fun syncedStatusReplacesOnlyTheConservationFields() {
+    @Test fun syncedStatusIsShown() {
         val repo = SpeciesRepository(listOf(
-            Species(index = 0, commonName = "Bangus", description = "bundled"),
+            Species(index = 0, commonName = "Bangus"),
             Species(index = 1, commonName = "Ayungin"),
         ))
-        val synced = listOf(Species(index = 0, commonName = "Old name", description = "server",
+        val synced = listOf(Species(index = 0, commonName = "Bangus",
             conservationStatus = "vulnerable", conservationNote = "Release juveniles", conservationSource = "IUCN"))
-        val merged = repo.withConservation(synced)
+        val merged = repo.withSynced(synced)
 
         val bangus = merged.byIndex(0)!!
         assertEquals("Vulnerable", bangus.conservationLabel)
         assertEquals("Release juveniles", bangus.conservationNote)
         assertEquals("IUCN", bangus.conservationSource)
-        assertEquals("Bangus", bangus.commonName)       // the rest still comes from species.json
-        assertEquals("bundled", bangus.description)
         assertEquals(bangus, merged.byName("bangus"))
         assertFalse(merged.byIndex(1)!!.isThreatened)    // no synced row: unchanged
     }

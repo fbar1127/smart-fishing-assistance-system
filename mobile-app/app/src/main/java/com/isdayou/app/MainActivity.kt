@@ -129,11 +129,12 @@ private val tabs = listOf(
 private fun App(classifier: ModelLoader<FishClassifier>, bundled: Result<SpeciesRepository>, zones: ZoneRepository, initialTab: Int) {
     var selected by rememberSaveable { mutableIntStateOf(initialTab) }
     val model by classifier.state.collectAsState()
-    // species.json plus the conservation status admins set in the portal (downloaded into Room, works offline).
+    // species.json with the admins' portal edits on top (downloaded into Room, works offline). A Flow, so the
+    // screens update right after a sync.
     val context = LocalContext.current
     val syncedFlow = remember { ReferenceDatabase.get(context).reference().observeSpecies() }
     val synced by syncedFlow.collectAsState(initial = emptyList())
-    val species = remember(bundled, synced) { bundled.map { it.withConservation(synced.map(SpeciesRow::toSpecies)) } }
+    val species = remember(bundled, synced) { bundled.map { it.withSynced(synced.map(SpeciesRow::toSpecies)) } }
     Scaffold(
         topBar = { BrandTopBar() },
         bottomBar = {
