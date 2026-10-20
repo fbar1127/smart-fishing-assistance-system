@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { configError, explainError, supabase } from './supabase'
 import { navigate } from './nav'
-import { ChartIcon, FishIcon, LogoutIcon, MapIcon, MegaphoneIcon } from './icons'
+import { ChartIcon, FishIcon, LogoutIcon, MapIcon, MegaphoneIcon, PinIcon } from './icons'
 import Login from './pages/Login'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
@@ -10,15 +10,17 @@ import Species from './pages/Species'
 import Zones from './pages/Zones'
 import Advisories from './pages/Advisories'
 
-// Loaded only when opened: the chart library (recharts) is big and only this page needs it.
+// Loaded only when opened: the chart library (recharts) is big and only these pages need it.
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Hotspots = lazy(() => import('./pages/Hotspots'))
 
-type Page = 'species' | 'zones' | 'advisories' | 'dashboard'
+type Page = 'species' | 'zones' | 'advisories' | 'dashboard' | 'hotspots'
 const pages: { id: Page; label: string; icon: ReactNode }[] = [
   { id: 'species', label: 'Species', icon: <FishIcon /> },
   { id: 'zones', label: 'Zones', icon: <MapIcon /> },
   { id: 'advisories', label: 'Advisories', icon: <MegaphoneIcon /> },
   { id: 'dashboard', label: 'Dashboard', icon: <ChartIcon /> },
+  { id: 'hotspots', label: 'Catch hotspots', icon: <PinIcon /> },
 ]
 
 // Read once, before supabase-js removes it from the address bar: did the user arrive from a password reset email?
@@ -148,7 +150,7 @@ export default function App() {
         </div>
       </aside>
       <main className="content">
-        {page === 'species' ? <Species /> : page === 'zones' ? <Zones /> : page === 'advisories' ? <Advisories /> : <Suspense fallback={<div className="muted">Loading…</div>}><Dashboard /></Suspense>}
+        {page === 'species' ? <Species /> : page === 'zones' ? <Zones /> : page === 'advisories' ? <Advisories /> : <Suspense fallback={<div className="muted">Loading…</div>}>{page === 'hotspots' ? <Hotspots /> : <Dashboard />}</Suspense>}
       </main>
     </div>
   )

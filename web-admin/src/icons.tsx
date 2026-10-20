@@ -28,3 +28,4 @@ export const MegaphoneIcon = () => (
   <Icon><path d="M3 10v4a1 1 0 0 0 1 1h3l8 4V5L7 9H4a1 1 0 0 0-1 1Z" /><path d="M7 15l1.5 5h3L10 16" /><path d="M19 9a4 4 0 0 1 0 6" /></Icon>
 )
 export const ChartIcon = () => <Icon><path d="M4 20V4" /><path d="M4 20h16" /><rect x="7" y="11" width="3" height="6" rx="0.5" /><rect x="12" y="7" width="3" height="10" rx="0.5" /><rect x="17" y="13" width="3" height="4" rx="0.5" /></Icon>
+export const PinIcon = () => <Icon><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" /><circle cx="12" cy="10" r="2.5" /></Icon>
