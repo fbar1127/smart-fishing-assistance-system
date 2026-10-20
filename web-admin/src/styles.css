@@ -171,6 +171,7 @@ tbody tr.selected { background: var(--row-selected); box-shadow: inset 3px 0 0 v
 .tag.green { background: var(--success-bg); color: var(--success); }
 .tag.grey { background: #EEF2F6; color: #4B5563; }
 .tag.blue { background: #E3F0FA; color: #154F80; }
+.tag.orange { background: var(--warn-bg); color: var(--warn); }
 .editor { position: sticky; top: 28px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 

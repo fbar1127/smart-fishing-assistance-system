@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { explainError, supabase } from '../supabase'
 
+// Conservation status (species_conservation.sql). Every species starts as not_set; admins set it only with a source.
+type Conservation = 'not_set' | 'vulnerable' | 'endangered' | 'critically_endangered'
+const conservationLabels: Record<Conservation, string> = {
+  not_set: 'Not set',
+  vulnerable: 'Vulnerable',
+  endangered: 'Endangered',
+  critically_endangered: 'Critically endangered',
+}
+
 // One row of the species table (backend/supabase/schema.sql). id = species.json "index", never the labels.txt line.
 type SpeciesRow = {
   id: number
@@ -13,6 +22,9 @@ type SpeciesRow = {
   advisory_type: 'none' | 'invasive'
   advisory_text: string | null
   source: string | null
+  conservation_status: Conservation
+  conservation_note: string | null
+  conservation_source: string | null
   updated_at: string
 }
 
@@ -27,9 +39,12 @@ type Form = {
   advisory_type: 'none' | 'invasive'
   advisory_text: string
   source: string
+  conservation_status: Conservation
+  conservation_note: string
+  conservation_source: string
 }
 
-const columns = 'id,common_name,scientific_name,local_names,description,habitat,average_size,advisory_type,advisory_text,source,updated_at'
+const columns = 'id,common_name,scientific_name,local_names,description,habitat,average_size,advisory_type,advisory_text,source,conservation_status,conservation_note,conservation_source,updated_at'
 
 function toForm(s: SpeciesRow): Form {
   return {
@@ -42,6 +57,9 @@ function toForm(s: SpeciesRow): Form {
     advisory_type: s.advisory_type,
     advisory_text: s.advisory_text ?? '',
     source: s.source ?? '',
+    conservation_status: s.conservation_status ?? 'not_set',
+    conservation_note: s.conservation_note ?? '',
+    conservation_source: s.conservation_source ?? '',
   }
 }
 
@@ -95,6 +113,8 @@ export default function Species() {
     e.preventDefault()
     if (!selected || !form) return
     if (!form.common_name.trim()) return setMessage({ kind: 'error', text: 'Common name is required.' })
+    if (form.conservation_status !== 'not_set' && !form.conservation_source.trim())
+      return setMessage({ kind: 'error', text: 'A conservation status needs a source (e.g. IUCN Red List or BFAR order, with link).' })
     setSaving(true)
     setMessage(null)
     const { data, error } = await supabase
@@ -109,6 +129,9 @@ export default function Species() {
         advisory_type: form.advisory_type,
         advisory_text: form.advisory_text.trim(),
         source: form.source.trim(),
+        conservation_status: form.conservation_status,
+        conservation_note: form.conservation_note.trim(),
+        conservation_source: form.conservation_source.trim(),
       })
       .eq('id', selected.id)
       .select(columns)
@@ -138,7 +161,7 @@ export default function Species() {
               <div className="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>ID</th><th>Common name</th><th>Scientific name</th><th>Advisory</th></tr>
+                    <tr><th>ID</th><th>Common name</th><th>Scientific name</th><th>Advisory</th><th>Conservation</th></tr>
                   </thead>
                   <tbody>
                     {shown.map((s) => (
@@ -147,6 +170,9 @@ export default function Species() {
                         <td>{s.common_name}</td>
                         <td><i>{s.scientific_name}</i></td>
                         <td>{s.advisory_type === 'invasive' ? <span className="tag red">invasive</span> : <span className="muted">none</span>}</td>
+                        <td>{s.conservation_status && s.conservation_status !== 'not_set'
+                          ? <span className="tag orange">{conservationLabels[s.conservation_status]}</span>
+                          : <span className="muted">not set</span>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -178,6 +204,22 @@ export default function Species() {
                 </select>
               </label>
               <label>Advisory text<textarea rows={3} value={form.advisory_text} onChange={(e) => set('advisory_text', e.target.value)} /></label>
+              <label>Conservation status
+                <select value={form.conservation_status} onChange={(e) => set('conservation_status', e.target.value as Conservation)}>
+                  {(Object.keys(conservationLabels) as Conservation[]).map((c) => (
+                    <option key={c} value={c}>{conservationLabels[c]}</option>
+                  ))}
+                </select>
+              </label>
+              <label>Note for fishers <span className="muted small">(optional; the app shows a default warning if empty)</span>
+                <textarea rows={2} value={form.conservation_note} onChange={(e) => set('conservation_note', e.target.value)} />
+              </label>
+              {form.conservation_status !== 'not_set' && (
+                <label>Source (e.g. IUCN Red List or BFAR order, with link)
+                  <input value={form.conservation_source} onChange={(e) => set('conservation_source', e.target.value)} required
+                    placeholder="e.g. https://www.iucnredlist.org/species/..." />
+                </label>
+              )}
               <label>Source<input value={form.source} onChange={(e) => set('source', e.target.value)} placeholder="e.g. FishBase URL" /></label>
               <p className="muted small">Last updated {new Date(selected.updated_at).toLocaleString()}</p>
               {message && <div className={`msg ${message.kind}`}>{message.text}</div>}
