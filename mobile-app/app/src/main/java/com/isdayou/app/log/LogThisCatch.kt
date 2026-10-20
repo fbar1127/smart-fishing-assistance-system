@@ -58,7 +58,7 @@ fun LogThisCatchButton(prediction: Prediction, identificationId: String?, specie
         }
     }
     if (open) {
-        CatchFormDialog(
+        CatchFormSheet(
             species = species,
             initialSpeciesId = identified,
             onDismiss = { open = false },

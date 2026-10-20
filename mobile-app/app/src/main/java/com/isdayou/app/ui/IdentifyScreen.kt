@@ -8,21 +8,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -56,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.isdayou.app.BuildConfig
@@ -83,7 +83,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun IdentifyScreen(model: ModelState<FishClassifier>, onRetryModel: () -> Unit, species: SpeciesRepository?) {
     val context = LocalContext.current
@@ -176,13 +175,13 @@ fun IdentifyScreen(model: ModelState<FishClassifier>, onRetryModel: () -> Unit, 
         )
     }
 
-    // When a result arrives, scroll the result card up to the top, so the name and "Log this catch" are on screen,
-    // also on a small phone (the button sits right under the name and the species badge).
-    val resultCard = remember { BringIntoViewRequester() }
-    LaunchedEffect(result) { if (result != null) resultCard.bringIntoView() }
+    // The screen itself never scrolls (one screen, buttons always visible at the bottom). Only a long result,
+    // e.g. with advisories and alternatives, scrolls inside its own area; a new result starts at its top.
+    val resultScroll = rememberScrollState()
+    LaunchedEffect(result) { if (result != null) resultScroll.scrollTo(0) }
 
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(Space.screen),
+        Modifier.fillMaxSize().padding(Space.screen),
         verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
         ScreenTitle("Identify a fish")
@@ -192,7 +191,8 @@ fun IdentifyScreen(model: ModelState<FishClassifier>, onRetryModel: () -> Unit, 
             ModelState.Loading -> IsdaCard {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text("Preparing fish identifier…", style = MaterialTheme.typography.bodyMedium)
+                    Text("Preparing fish identifier…", style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
                 }
             }
             is ModelState.Failed -> {
@@ -202,9 +202,41 @@ fun IdentifyScreen(model: ModelState<FishClassifier>, onRetryModel: () -> Unit, 
             }
             is ModelState.Ready -> Unit
         }
-        // Full-width and stacked, so each label stays on one line on a small phone.
+        // Everything between the title and the buttons shares the height that is left.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                result != null -> Column(Modifier.fillMaxSize().verticalScroll(resultScroll),
+                    verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    error?.let { ErrorCard(it) }
+                    val p = result!!
+                    ResultCard(p, photo, species, advisories, sharpness) { LogThisCatchButton(p, loggedId, species) }
+                }
+                photo != null || busy || error != null -> Column(Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    // Large photo while checking it; with a result it moves into the result card as a thumbnail.
+                    photo?.let {
+                        Image(it.asImageBitmap(), contentDescription = "Selected photo",
+                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 260.dp)
+                                .clip(MaterialTheme.shapes.extraLarge),
+                            contentScale = ContentScale.Crop)
+                    }
+                    if (busy) {
+                        // DenseNet121 takes a moment, so say what is happening (inference runs off the main thread).
+                        IsdaCard {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                                Text("Identifying...", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            }
+                        }
+                    }
+                    error?.let { ErrorCard(it) }
+                }
+                else -> EmptyState()
+            }
+        }
+        // Full-width and stacked, so each label stays on one line on a small phone. At the bottom, near the thumb.
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { openCamera() }, enabled = ready && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget)) {
+            Button(onClick = { openCamera() }, enabled = ready && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Icon(painterResource(R.drawable.ic_camera), contentDescription = null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Take photo", maxLines = 1)
@@ -215,58 +247,41 @@ fun IdentifyScreen(model: ModelState<FishClassifier>, onRetryModel: () -> Unit, 
                 Text("From gallery", maxLines = 1)
             }
         }
-        if (photo == null && !busy) EmptyState()
-        // Large photo while checking it; with a result it moves into the result card as a thumbnail.
-        if (result == null) {
-            photo?.let {
-                Image(it.asImageBitmap(), contentDescription = "Selected photo",
-                    modifier = Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large),
-                    contentScale = ContentScale.Crop)
-            }
-        }
-        if (busy) {
-            // DenseNet121 takes longer than the old model, so say what is happening (inference runs off the main thread).
-            IsdaCard {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
-                    Text("Identifying...", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-        }
-        error?.let { ErrorCard(it) }
-        result?.let {
-            Box(Modifier.bringIntoViewRequester(resultCard)) {
-                ResultCard(it, photo, species, advisories, sharpness) { LogThisCatchButton(it, loggedId, species) }
-            }
-        }
     }
 }
 
-/** Shown before the first photo: a small illustration and tips for a photo the model can read well. */
+/**
+ * Shown before the first photo: an illustration and tips for a photo the model can read well. The tips are
+ * measured first; the illustration gets only the height that is left (up to 120 dp) and disappears on very short
+ * screens or with a very large font, so the card always fits without scrolling.
+ */
 @Composable
 private fun EmptyState() {
-    IsdaCard {
-        Image(painterResource(R.drawable.identify_empty), contentDescription = null,
-            modifier = Modifier.align(Alignment.CenterHorizontally).height(96.dp))
-        Text("Tips for a good photo", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    IsdaCard(Modifier.fillMaxHeight()) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Image(painterResource(R.drawable.identify_empty), contentDescription = null,
+                modifier = Modifier.heightIn(max = 120.dp), contentScale = ContentScale.Fit)
+        }
+        Text("Tips for a good photo", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
         PHOTO_TIPS.forEach { tip ->
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = TealText,
-                    modifier = Modifier.padding(top = 2.dp).size(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = TealText, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(tip, style = MaterialTheme.typography.bodyMedium)
+                Text(tip, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Text("Works without internet. Your photo stays on this phone.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Works offline. Your photo stays on this phone.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 private val PHOTO_TIPS = listOf(
-    "One fish only, seen from the side",
-    "Fill most of the frame with the fish",
-    "Use good light, without strong shadows",
-    "Hold the phone steady and tap the fish to focus",
+    "One fish, side view",
+    "Fill the frame with the fish",
+    "Good light, no shadows",
+    "Hold steady, tap to focus",
 )
 
 @Composable

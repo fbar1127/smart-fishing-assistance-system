@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -45,7 +46,6 @@ import com.isdayou.app.ml.ModelLoader
 import com.isdayou.app.ml.ModelState
 import com.isdayou.app.ml.SharedClassifier
 import com.isdayou.app.sync.DownloadSync
-import com.isdayou.app.ui.FirstLaunch
 import com.isdayou.app.ui.IdentifyScreen
 import com.isdayou.app.ui.LibraryScreen
 import com.isdayou.app.ui.WelcomeScreen
@@ -55,7 +55,6 @@ import com.isdayou.app.ui.theme.GrayText
 import com.isdayou.app.ui.theme.IsdaYouTheme
 import com.isdayou.app.ui.theme.Navy
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -66,26 +65,21 @@ class MainActivity : ComponentActivity() {
     private val species: Result<SpeciesRepository> by lazy { runCatching { SpeciesRepository(this) } }
     private val zones: ZoneRepository by lazy { ZoneRepository(this) }
 
-    /** null until the first-launch flag is read (a few ms); then true = show the welcome screen. */
-    private val showWelcome = MutableStateFlow<Boolean?>(null)
-
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The splash waits only for the first-launch flag, never for the network or the model (NFR-002).
-        installSplashScreen().setKeepOnScreenCondition { showWelcome.value == null }
+        // The splash never waits for the network or the model (NFR-002).
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-        classifier = SharedClassifier.start(applicationContext)   // off the main thread, while the splash shows
-        lifecycleScope.launch { FirstLaunch.showWelcome(applicationContext).collect { showWelcome.value = it } }
+        classifier = SharedClassifier.start(applicationContext)   // off the main thread, while the welcome shows
         val openMap = intent.getBooleanExtra(ZoneAlerts.EXTRA_OPEN_MAP, false)   // tapped a zone alert
         setContent {
             IsdaYouTheme {
-                val welcome by showWelcome.collectAsState()
+                // Welcome on every cold start. rememberSaveable survives rotation and coming back from the background,
+                // but not a closed app, and it is never saved to disk. A tapped zone alert goes straight to the map.
+                var welcome by rememberSaveable { mutableStateOf(!openMap) }
                 // Light status bar icons on the navy top bar; dark icons on the light welcome screen.
-                LaunchedEffect(welcome) { systemBars(darkIcons = welcome == true) }
-                when (welcome) {
-                    null -> Unit   // the splash screen is still showing
-                    true -> WelcomeScreen(onGetStarted = { lifecycleScope.launch { FirstLaunch.markDone(applicationContext) } })
-                    false -> App(classifier, species, zones, initialTab = if (openMap) MAP_TAB else 0)
-                }
+                LaunchedEffect(welcome) { systemBars(darkIcons = welcome) }
+                if (welcome) WelcomeScreen(onGetStarted = { welcome = false })
+                else App(classifier, species, zones, initialTab = if (openMap) MAP_TAB else 0)
             }
         }
         // Step 5a: refresh zones, species and advisories from Supabase once online. Offline, the cached data is used.

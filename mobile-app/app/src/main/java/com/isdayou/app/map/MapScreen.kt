@@ -12,34 +12,39 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -54,14 +59,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -83,14 +86,19 @@ import com.isdayou.app.sync.SyncStatus
 import com.isdayou.app.ui.Advisories
 import com.isdayou.app.ui.AdvisoryCard
 import com.isdayou.app.ui.advisoriesInEffect
-import com.isdayou.app.ui.theme.IsdaCard
+import com.isdayou.app.ui.theme.Badge
 import com.isdayou.app.ui.theme.Navy
 import com.isdayou.app.ui.theme.OceanBlue
-import com.isdayou.app.ui.theme.TealText
+import com.isdayou.app.ui.theme.OnSafeGreen
+import com.isdayou.app.ui.theme.SafeGreen
+import com.isdayou.app.ui.theme.SafeGreenContainer
+import com.isdayou.app.ui.theme.SectionLabel
+import com.isdayou.app.ui.theme.Space
 import com.isdayou.app.ui.theme.TouchTarget
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
@@ -112,7 +120,16 @@ private val locationPermissions = arrayOf(
     Manifest.permission.ACCESS_COARSE_LOCATION,
 )
 
+// Polygon colours by zone type: fish sanctuaries red, other restricted zones orange, not active today gray.
+private const val SANCTUARY_LINE = 0xFFD32F2F.toInt()
+private const val SANCTUARY_FILL = 0x55D32F2F
+private const val OTHER_LINE = 0xFFEF6C00.toInt()
+private const val OTHER_FILL = 0x55EF6C00
+private const val INACTIVE_LINE = 0xFF808080.toInt()
+private const val INACTIVE_FILL = 0x33808080
+
 /** Map tab (Step 3, FR-014–016, NFR-010): zones from Room, the user's location, and the offline zone check. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(repository: ZoneRepository) {
     val context = LocalContext.current
@@ -135,140 +152,237 @@ fun MapScreen(repository: ZoneRepository) {
 
     val inside = me?.let { ZoneCheck.zonesAt(shapes, it, LocalDate.now()) } ?: emptyList()
     val advisories = advisoriesInEffect()   // from Room, so they show offline too (Step 9)
+    val general = Advisories.general(advisories)
     var centerRequests by remember { mutableIntStateOf(0) }
+    val mapView = rememberMapView()
 
-    // The panel above the map grows to fit its cards, but the map always keeps at least 160 dp (and 35 % on tall phones).
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val panelMax = minOf(maxHeight - 160.dp, maxHeight * 0.65f)
-        Column(Modifier.fillMaxSize()) {
-            // Scrolls when there is a lot of text, so the map below always keeps most of the screen.
-            // Drawn above the map with its own background, so map tiles can never show through it.
-            // The zone warning comes first in the panel, so it is always at the top of the screen.
-            val panelScroll = rememberScrollState()
-            Box(Modifier.zIndex(1f).fillMaxWidth().heightIn(max = panelMax).background(MaterialTheme.colorScheme.background)) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(panelScroll).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                seedError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                when {
-                    !hasPermission -> IsdaCard {
-                        Text("Location is off for IsdaYou. The map works, but the zone check needs your location.",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = { askPermission.launch(locationPermissions) }) { Text("Allow location") }
+    // Bottom sheets: the zone(s) to show (by id, so the sheet survives rotation), or the general advisories.
+    var sheetZoneIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var showGeneral by rememberSaveable { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize()) {
+        // The map fills the tab and may not draw outside its box (osmdroid draws past it while dragging).
+        Box(Modifier.fillMaxSize().clipToBounds()) {
+            ZoneMap(mapView, shapes, me, centerRequests, onZoneTap = { sheetZoneIds = listOf(it.id) })
+        }
+
+        // Floating status card at the top; the zone warning is always the first thing on screen.
+        Column(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp).widthIn(max = 560.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            seedError?.let { StatusCard(Icons.Filled.Warning, MaterialTheme.colorScheme.errorContainer,
+                MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.error, it) }
+            when {
+                !hasPermission -> StatusCard(Icons.Filled.LocationOn, MaterialTheme.colorScheme.surface,
+                    MaterialTheme.colorScheme.onSurface, OceanBlue, "Location is off",
+                    "The zone check needs your location.") {
+                    Button(onClick = { askPermission.launch(locationPermissions) }) { Text("Allow", maxLines = 1) }
+                }
+                me == null -> StatusCard(Icons.Filled.LocationOn, MaterialTheme.colorScheme.surface,
+                    MaterialTheme.colorScheme.onSurface, OceanBlue, "Finding your location…",
+                    "Turn on Location (GPS)") { ZoneAlertsSetup() }
+                inside.isEmpty() -> StatusCard(Icons.Filled.CheckCircle, SafeGreenContainer, OnSafeGreen, SafeGreen,
+                    "Not in a restricted zone", updatedText()) { ZoneAlertsSetup() }
+                else -> {
+                    val first = inside.first()
+                    val more = if (inside.size > 1) " (+${inside.size - 1} more)" else ""
+                    StatusCard(Icons.Filled.Warning, MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError,
+                        MaterialTheme.colorScheme.onError, "Inside: ${first.name}$more",
+                        first.ruleText.lineSequence().firstOrNull { it.isNotBlank() }?.trim(),
+                        onClick = { sheetZoneIds = inside.map { it.id } }) {
+                        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Zone details")
                     }
-                    me == null -> StatusLine(Icons.Filled.LocationOn, OceanBlue,
-                        "Finding your location… Make sure Location (GPS) is turned on.")
-                    inside.isEmpty() -> StatusLine(Icons.Filled.CheckCircle, TealText, "You are not inside any restricted zone.")
-                    else -> inside.forEach { ZoneBanner(it, Advisories.forZone(advisories, it.id)) }
-                }
-                GeneralAdvisories(Advisories.general(advisories))
-                ZoneAlertsSetup()
-                LastUpdated()
-            }
-            // When the panel has more below, fade its bottom and show an arrow, so it never looks cut off.
-            // (Ignores the last bit of padding, so the hint only shows when real content is hidden.)
-            // maxValue is Int.MAX_VALUE until the panel has been measured once.
-            val hiddenBelow = panelScroll.maxValue != Int.MAX_VALUE &&
-                panelScroll.maxValue - panelScroll.value > with(LocalDensity.current) { 16.dp.toPx() }
-            if (hiddenBelow) {
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background))),
-                    contentAlignment = Alignment.BottomEnd,
-                ) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Scroll for more", Modifier.padding(end = 12.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            }
-            // Clear edge between the panel and the map; the map starts below it.
-            HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            // The map gets the remaining height and may not draw outside its box (osmdroid draws past it while dragging).
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                ZoneMap(shapes, me, centerRequests)
-                if (me != null) {
-                    FloatingActionButton(
-                        onClick = { centerRequests++ },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                        containerColor = Navy,
-                        contentColor = Color.White,
-                    ) { Icon(Icons.Filled.LocationOn, contentDescription = "Center on my location") }
+            if (general.isNotEmpty()) {
+                // Advisories with no zone and no species, as a small chip so they do not cover the map.
+                Surface(onClick = { showGeneral = true }, shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    shadowElevation = 3.dp, modifier = Modifier.heightIn(min = TouchTarget)) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Info, contentDescription = null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(6.dp))
+                        Text("General advisories (${general.size})", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
                 }
+            }
+        }
+
+        Legend(Modifier.align(Alignment.BottomStart).padding(12.dp))
+
+        // Zoom and my-location buttons, stacked at the bottom right (pinch-to-zoom still works).
+        Column(Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            SmallFloatingActionButton(onClick = { mapView.controller.zoomIn() }, Modifier.size(TouchTarget),
+                containerColor = MaterialTheme.colorScheme.surface, contentColor = Navy) {
+                Icon(Icons.Filled.Add, contentDescription = "Zoom in")
+            }
+            SmallFloatingActionButton(onClick = { mapView.controller.zoomOut() }, Modifier.size(TouchTarget),
+                containerColor = MaterialTheme.colorScheme.surface, contentColor = Navy) {
+                Text("−", fontSize = 26.sp, modifier = Modifier.padding(bottom = 2.dp))   // no "Remove" icon in icons-core
+            }
+            if (me != null) {
+                FloatingActionButton(onClick = { centerRequests++ }, containerColor = Navy, contentColor = Color.White) {
+                    Icon(Icons.Filled.LocationOn, contentDescription = "Center on my location")
+                }
+            }
+        }
+    }
+
+    sheetZoneIds?.let { ids ->
+        val shown = ids.mapNotNull { id -> zones.firstOrNull { it.id == id } }
+        if (shown.isEmpty()) return@let
+        ModalBottomSheet(onDismissRequest = { sheetZoneIds = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+            containerColor = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                shown.forEach { ZoneDetails(it, Advisories.forZone(advisories, it.id)) }
+            }
+        }
+    }
+    if (showGeneral) {
+        ModalBottomSheet(onDismissRequest = { showGeneral = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+            containerColor = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                Text("General advisories", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                general.forEach { AdvisoryCard(it) }
             }
         }
     }
 }
 
-/** One status line above the map, with a coloured icon. */
+/** The compact floating status card: icon, one bold line, one small line, and an optional button on the right. */
 @Composable
-private fun StatusLine(icon: ImageVector, tint: Color, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = tint)
-        Spacer(Modifier.width(8.dp))
-        Text(text, fontWeight = FontWeight.Medium)
+private fun StatusCard(
+    icon: ImageVector,
+    container: Color,
+    content: Color,
+    iconTint: Color,
+    title: String,
+    subtitle: String? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = CardDefaults.cardColors(containerColor = container, contentColor = content)
+    val elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    val shape = RoundedCornerShape(20.dp)
+    val body: @Composable () -> Unit = {
+        Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp).heightIn(min = TouchTarget),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(26.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                subtitle?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            trailing?.let { Spacer(Modifier.width(4.dp)); it() }
+        }
     }
+    if (onClick != null) Card(onClick, Modifier.fillMaxWidth(), shape = shape, colors = colors, elevation = elevation) { body() }
+    else Card(Modifier.fillMaxWidth(), shape = shape, colors = colors, elevation = elevation) { body() }
 }
 
-/** "Last updated: <time>" of the Step 5a download sync. The zones above come from Room, online or not. */
+/** "Updated 3:49 PM" (or the date if not today) of the Step 5a download sync. The zones come from Room, online or not. */
 @Composable
-private fun LastUpdated() {
+private fun updatedText(): String {
     val context = LocalContext.current
     val sync by remember { SyncStatus.observe(context) }.collectAsState(initial = SyncState(null, null))
-    val time = sync.lastSuccessMillis?.let {
-        DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a", Locale.getDefault())
-            .format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
-    }
-    Text(
-        "Last updated: ${time ?: "not yet (using built-in zones)"}",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    sync.lastError?.let {
-        Text("Could not refresh: $it. Showing saved data.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    val updated = sync.lastSuccessMillis?.let {
+        val time = Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
+        val pattern = if (time.toLocalDate() == LocalDate.now()) "h:mm a" else "MMM d, h:mm a"
+        "Updated ${DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(time)}"
+    } ?: "Using built-in zones"
+    return if (sync.lastError != null) "$updated · could not refresh, showing saved data" else updated
 }
 
-/** Shown only when the point-in-polygon check says the fisher is inside [zone]; lists that zone's advisories. */
+/** Small "Legend" chip at the bottom left; tap to open or close the colour key. */
 @Composable
-private fun ZoneBanner(zone: Zone, advisories: List<Advisory>) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.error,
-            contentColor = MaterialTheme.colorScheme.onError,
-        ),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Filled.Warning, contentDescription = "Warning", Modifier.size(28.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Inside: ${zone.name} — ${zone.ruleText}", style = MaterialTheme.typography.titleMedium)
+private fun Legend(modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Surface(onClick = { open = !open }, modifier = modifier.heightIn(min = TouchTarget), shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Info, contentDescription = null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(6.dp))
+                Text(if (open) "Hide legend" else "Legend", style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
-            advisories.forEach { AdvisoryCard(it) }
+            if (open) {
+                LegendRow(Color(SANCTUARY_LINE), "Fish sanctuary")
+                LegendRow(Color(OTHER_LINE), "Other restricted zone")
+                LegendRow(Color(INACTIVE_LINE), "Not active today")
+            }
         }
     }
 }
 
-/** Advisories with no zone and no species. Collapsed at first, so they do not cover the map. */
 @Composable
-private fun GeneralAdvisories(advisories: List<Advisory>) {
-    if (advisories.isEmpty()) return
-    var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { open = !open }, Modifier.heightIn(min = TouchTarget)) {
-        Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.width(6.dp))
-        Text("General advisories (${advisories.size}) — ${if (open) "hide" else "show"}", fontWeight = FontWeight.SemiBold)
+private fun LegendRow(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(14.dp).background(color.copy(alpha = 0.6f), CircleShape))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
     }
-    if (open) advisories.forEach { AdvisoryCard(it) }
 }
 
-/** osmdroid map with the zone polygons and a marker at the user's location. */
+/** Everything stored for one zone. Only the zone's own fields are shown; nothing is added or guessed. */
 @Composable
-private fun ZoneMap(shapes: List<ZoneShape>, me: LatLng?, centerRequests: Int) {
+private fun ZoneDetails(zone: Zone, advisories: List<Advisory>) {
+    val active = ZoneCheck.isActiveOn(zone, LocalDate.now())
+    Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(zone.name, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Badge(zoneTypeLabel(zone.zoneType), container = MaterialTheme.colorScheme.secondaryContainer,
+                    content = MaterialTheme.colorScheme.onSecondaryContainer, icon = null)
+                if (active) Badge("Active now") else Badge("Not active today",
+                    container = MaterialTheme.colorScheme.surfaceVariant, content = MaterialTheme.colorScheme.onSurfaceVariant, icon = null)
+            }
+        }
+        if (zone.ruleText.isNotBlank()) Detail("Rule", zone.ruleText)
+        if (zone.authority.isNotBlank()) Detail("Authority", zone.authority)
+        activeDates(zone)?.let { Detail("Active dates", it) }
+        advisories.forEach { AdvisoryCard(it) }
+    }
+}
+
+@Composable
+private fun Detail(title: String, text: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SectionLabel(title)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** "fish_sanctuary" → "Fish sanctuary". */
+private fun zoneTypeLabel(type: String) =
+    type.replace('_', ' ').trim().replaceFirstChar { it.uppercase() }.ifBlank { "Restricted zone" }
+
+private fun activeDates(zone: Zone): String? {
+    fun d(text: String) = runCatching {
+        LocalDate.parse(text).format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+    }.getOrDefault(text)
+    val from = zone.activeFrom
+    val to = zone.activeTo
+    return when {
+        from != null && to != null -> "${d(from)} – ${d(to)}"
+        from != null -> "From ${d(from)}"
+        to != null -> "Until ${d(to)}"
+        else -> null
+    }
+}
+
+/** The osmdroid map view, created once per Map tab visit. Its own zoom buttons are hidden; ours are in Compose. */
+@Composable
+private fun rememberMapView(): MapView {
     val context = LocalContext.current
-    val mapView = remember {
+    return remember {
         Configuration.getInstance().apply {
             userAgentValue = context.packageName   // required by the OpenStreetMap tile servers
             osmdroidBasePath = File(context.filesDir, "osmdroid")
@@ -277,6 +391,7 @@ private fun ZoneMap(shapes: List<ZoneShape>, me: LatLng?, centerRequests: Int) {
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
+            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             controller.setZoom(11.0)
             controller.setCenter(LAGUNA_DE_BAY)
             // Clip tiles and polygons to the view's own rectangle, also during drag/zoom animations.
@@ -285,7 +400,12 @@ private fun ZoneMap(shapes: List<ZoneShape>, me: LatLng?, centerRequests: Int) {
             clipToOutline = true
         }
     }
+}
 
+/** osmdroid map with the zone polygons and a marker at the user's location. Tapping a polygon opens its details. */
+@Composable
+private fun ZoneMap(mapView: MapView, shapes: List<ZoneShape>, me: LatLng?, centerRequests: Int, onZoneTap: (Zone) -> Unit) {
+    val onTap by rememberUpdatedState(onZoneTap)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -312,16 +432,19 @@ private fun ZoneMap(shapes: List<ZoneShape>, me: LatLng?, centerRequests: Int) {
     AndroidView({ mapView }, Modifier.fillMaxSize().clipToBounds()) { map ->
         map.overlays.clear()
         shapes.forEach { shape ->
+            val active = ZoneCheck.isActiveOn(shape.zone, LocalDate.now())
+            val sanctuary = shape.zone.zoneType == "fish_sanctuary"
             shape.polygons.forEach { rings ->
                 map.overlays.add(Polygon(map).apply {
                     points = rings.first().map { GeoPoint(it.lat, it.lng) }
                     holes = rings.drop(1).map { ring -> ring.map { GeoPoint(it.lat, it.lng) } }
                     title = shape.zone.name
                     snippet = shape.zone.ruleText
-                    val active = ZoneCheck.isActiveOn(shape.zone, LocalDate.now())
-                    fillPaint.color = if (active) 0x55D32F2F else 0x33808080
-                    outlinePaint.color = if (active) 0xFFD32F2F.toInt() else 0xFF808080.toInt()
+                    fillPaint.color = when { !active -> INACTIVE_FILL; sanctuary -> SANCTUARY_FILL; else -> OTHER_FILL }
+                    outlinePaint.color = when { !active -> INACTIVE_LINE; sanctuary -> SANCTUARY_LINE; else -> OTHER_LINE }
                     outlinePaint.strokeWidth = 4f
+                    // Our bottom sheet instead of osmdroid's small info bubble.
+                    setOnClickListener { _, _, _ -> onTap(shape.zone); true }
                 })
             }
         }

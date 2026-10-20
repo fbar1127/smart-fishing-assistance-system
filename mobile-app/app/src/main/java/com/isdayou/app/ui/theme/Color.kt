@@ -19,6 +19,11 @@ val WarningRed = Color(0xFFB3261E)    // 6.5:1 with white
 val WarningRedContainer = Color(0xFFFCE4E2)
 val OnWarningRedContainer = Color(0xFF7A1410)   // 9.0:1 on its container
 
+// "Not in a restricted zone" on the map: green, clearly different from the red zone warning.
+val SafeGreenContainer = Color(0xFFDDF3E4)
+val OnSafeGreen = Color(0xFF0E4D2A)   // 10:1 on its container
+val SafeGreen = Color(0xFF1E7B45)     // icon
+
 // "Not sure" identification result: amber, so it never looks like a confident answer.
 val NotSureContainer = Color(0xFFFFF4D6)
 val NotSureBorder = Color(0xFFB26A00)

@@ -9,16 +9,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +47,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.isdayou.app.geo.ZoneAlerts
-import com.isdayou.app.ui.theme.IsdaCard
 import com.isdayou.app.ui.theme.TealText
 import com.isdayou.app.ui.theme.TouchTarget
 import kotlinx.coroutines.launch
@@ -50,6 +54,7 @@ import kotlinx.coroutines.launch
 /**
  * Turns on background zone alerts (Step 6a). Shows an explanation first, then asks, one at a time, for:
  * precise location → notifications (Android 13+) → location "Allow all the time" (Android 10+).
+ * Shown as a small bell button (teal = on, gray with a red dot = off) on the Map status card.
  */
 @Composable
 fun ZoneAlertsSetup() {
@@ -91,13 +96,21 @@ fun ZoneAlertsSetup() {
         }
     }
 
+    val allOn = precise && background && notifications
     if (showExplanation) {
         AlertDialog(
             onDismissRequest = { showExplanation = false },
-            icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
-            title = { Text("Zone alerts when the app is closed") },
+            icon = { Icon(Icons.Filled.Notifications, contentDescription = null, tint = if (allOn) TealText else LocalContentColor.current) },
+            title = { Text(if (allOn) "Zone alerts are on" else "Zone alerts when the app is closed") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (allOn) {
+                        Text("IsdaYou will warn you when you enter a restricted zone, even when the app is closed.")
+                        Text("Your location is checked only on this phone. It is never uploaded or shared.",
+                            fontWeight = FontWeight.SemiBold)
+                        Text("You can turn this off anytime in the phone's Settings.", style = MaterialTheme.typography.bodySmall)
+                        return@Column
+                    }
                     Text("IsdaYou can warn you when you enter a restricted zone, such as a fish sanctuary, even when the app is closed.")
                     Text("For this it needs:", fontWeight = FontWeight.SemiBold)
                     Text("• Precise location, to check if you are really inside a zone.")
@@ -106,47 +119,36 @@ fun ZoneAlertsSetup() {
                         "On the next screen, choose \"Allow all the time\".")
                     Text("Your location is checked only on this phone. It is never uploaded or shared.",
                         fontWeight = FontWeight.SemiBold)
+                    val missing = buildList {
+                        if (!precise) add("precise location")
+                        if (!notifications) add("notifications")
+                        if (!background) add("location \"Allow all the time\"")
+                    }
+                    Text("Still needed: ${missing.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                    if (asked.isNotEmpty()) {
+                        // Android stops showing the prompt after two "Don't allow" answers; then only Settings works.
+                        TextButton(modifier = Modifier.heightIn(min = TouchTarget), onClick = {
+                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)))
+                        }) { Text("Open settings") }
+                    }
                     Text("You can turn this off anytime in the phone's Settings.", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
-                Button(onClick = { showExplanation = false; asked = emptySet(); advance[0]() }) { Text("Continue") }
+                if (allOn) Button(onClick = { showExplanation = false }) { Text("OK") }
+                else Button(onClick = { showExplanation = false; asked = emptySet(); advance[0]() }) { Text("Continue") }
             },
-            dismissButton = { TextButton(onClick = { showExplanation = false }) { Text("Not now") } },
+            dismissButton = if (allOn) null else { { TextButton(onClick = { showExplanation = false }) { Text("Not now") } } },
         )
     }
 
-    if (precise && background && notifications) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Notifications, contentDescription = null, tint = TealText, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Background zone alerts: On", style = MaterialTheme.typography.bodySmall)
-        }
-        return
-    }
-    // Compact: text on the left, a small "Turn on" on the right, so the panel above the map stays short.
-    IsdaCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Background zone alerts: Off", style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary)
-                val missing = buildList {
-                    if (!precise) add("precise location")
-                    if (!notifications) add("notifications")
-                    if (!background) add("location \"Allow all the time\"")
-                }
-                Text("Needs: ${missing.joinToString()}", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = { showExplanation = true }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Turn on") }
-        }
-        if (asked.isNotEmpty()) {
-            // Android stops showing the prompt after two "Don't allow" answers; then only Settings works.
-            TextButton(modifier = Modifier.heightIn(min = TouchTarget), onClick = {
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", context.packageName, null)))
-            }) { Text("Open settings") }
+    // A small round button on the map status card: teal bell = alerts on, gray bell with a red dot = off.
+    IconButton(onClick = { showExplanation = true }, modifier = Modifier.size(TouchTarget)) {
+        BadgedBox(badge = { if (!allOn) Badge(containerColor = MaterialTheme.colorScheme.error) }) {
+            Icon(Icons.Filled.Notifications,
+                contentDescription = if (allOn) "Background zone alerts: On" else "Background zone alerts: Off. Tap to turn on",
+                tint = if (allOn) TealText else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

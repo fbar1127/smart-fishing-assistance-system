@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simple side-view fish used in the Log cards (tinted in Compose). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M2,12C4.6,7.6 9.6,6.2 14.2,8.8L20.5,5.2C21.1,4.9 21.7,5.4 21.5,6L20.3,12L21.5,18C21.7,18.6 21.1,19.1 20.5,18.8L14.2,15.2C9.6,17.8 4.6,16.4 2,12ZM7,10.6A1.2,1.2 0,1 0,7 13A1.2,1.2 0,1 0,7 10.6Z" />
+</vector>
