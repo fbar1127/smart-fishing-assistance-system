@@ -216,6 +216,8 @@ tbody tr.selected { background: var(--row-selected); box-shadow: inset 3px 0 0 v
 .swatch.active { border-color: #C2410C; background: rgba(249, 115, 22, 0.35); }
 .swatch.inactive { border-color: #64748B; border-style: dashed; background: rgba(148, 163, 184, 0.2); }
 .swatch.editing { border-color: var(--ocean); background: rgba(76, 203, 198, 0.45); }
+.swatch.par { border-color: #6B7280; border-style: dashed; border-width: 0 0 2px; background: transparent; height: 6px; }
+.par-label { color: #4B5563; font-size: 0.72rem; font-weight: 600; white-space: nowrap; pointer-events: none; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
 /* Leaflet sets its own input styles; keep ours off the map */
 .leaflet-container { font-family: var(--font-body); }
 .leaflet-container input { width: auto; display: inline; margin: 0; }

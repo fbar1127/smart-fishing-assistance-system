@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { explainError, supabase } from '../supabase'
-import { areaKm2, LARGE_ZONE_KM2, type ZoneGeometry } from '../geo'
+import { areaKm2, insidePar, LARGE_ZONE_KM2, PAR_MESSAGE, type ZoneGeometry } from '../geo'
 import ZoneMap, { type ShapeMode } from './ZoneMap'
 
 // Allowed values of zones.zone_type (check constraint in backend/supabase/schema.sql).
@@ -189,6 +189,8 @@ export default function Zones() {
     if (!form.authority.trim()) return err('Authority is required (e.g. LLDA, BFAR, LGU).')
     if (!form.rule_text.trim()) return err('Rule text is required: it is what the fisher sees when inside the zone.')
     if (!shape) return err('Draw the zone on the map first.')
+    // Quick check in the browser; the database (zones_par_check.sql) checks again and its message is shown below.
+    if (!insidePar(shape)) return err(PAR_MESSAGE)
     if (form.active_from && form.active_to && form.active_to < form.active_from) return err('"Active to" is before "Active from".')
     if (area > LARGE_ZONE_KM2 && !confirm(`This zone is ${area.toFixed(0)} km², larger than ${LARGE_ZONE_KM2} km². Save it anyway?`)) return
 

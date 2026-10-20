@@ -2,8 +2,8 @@ import '../leaflet-setup'
 import '@geoman-io/leaflet-geoman-free'
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
-import { GeoJSON, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet'
-import type { ZoneGeometry } from '../geo'
+import { GeoJSON, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { PAR_RING, type ZoneGeometry } from '../geo'
 
 export type MapZone = { id: string; name: string; is_active: boolean; updated_at: string; geometry: ZoneGeometry }
 
@@ -31,6 +31,11 @@ const activeStyle: L.PathOptions = { color: '#c2410c', weight: 2, fillColor: '#f
 const inactiveStyle: L.PathOptions = { color: '#64748b', weight: 2, dashArray: '6 6', fillColor: '#94a3b8', fillOpacity: 0.1 }
 const editStyle: L.PathOptions = { color: '#1E6BA8', weight: 3, fillColor: '#4CCBC6', fillOpacity: 0.35 } // IsdaYou ocean blue + aqua
 
+// PAR limit: thin dashed gray line with a small label, only for orientation (cannot be clicked or edited).
+const parLine: L.LatLngTuple[] = PAR_RING.map(([lon, lat]) => [lat, lon])
+const parStyle: L.PathOptions = { color: '#6b7280', weight: 1.5, dashArray: '6 6', fill: false, interactive: false }
+const parLabel = L.divIcon({ className: 'par-label', html: 'PAR limit', iconSize: [64, 18], iconAnchor: [0, 0] })
+
 export default function ZoneMap(props: Props) {
   const { zones, selectedId, onSelect, shapeMode } = props
   // While drawing or moving points, clicks must go to the editor, not select another zone.
@@ -57,12 +62,14 @@ export default function ZoneMap(props: Props) {
             {clickable && <Tooltip sticky>{z.name}{z.is_active ? '' : ' (inactive)'}</Tooltip>}
           </GeoJSON>
         ))}
+      <Polyline positions={parLine} pathOptions={parStyle} pmIgnore snapIgnore />
+      <Marker position={[24.8, 125.5]} icon={parLabel} interactive={false} keyboard={false} pmIgnore snapIgnore />
       <ShapeEditor {...props} />
       <AutoResize />
       <FitTo focus={props.focus} />
       <div className="map-legend leaflet-bottom leaflet-left">
         <div className="leaflet-control">
-          <span className="swatch active" /> active <span className="swatch inactive" /> inactive <span className="swatch editing" /> selected
+          <span className="swatch active" /> active <span className="swatch inactive" /> inactive <span className="swatch editing" /> selected <span className="swatch par" /> PAR limit
         </div>
       </div>
     </MapContainer>
