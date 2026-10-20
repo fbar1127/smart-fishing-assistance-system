@@ -93,6 +93,7 @@ import com.isdayou.app.ui.theme.OnSafeGreen
 import com.isdayou.app.ui.theme.SafeGreen
 import com.isdayou.app.ui.theme.SafeGreenContainer
 import com.isdayou.app.ui.theme.SectionLabel
+import com.isdayou.app.ui.theme.SheetInsets
 import com.isdayou.app.ui.theme.Space
 import com.isdayou.app.ui.theme.TouchTarget
 import org.osmdroid.config.Configuration
@@ -235,7 +236,7 @@ fun MapScreen(repository: ZoneRepository) {
         if (shown.isEmpty()) return@let
         ModalBottomSheet(onDismissRequest = { sheetZoneIds = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
-            containerColor = MaterialTheme.colorScheme.surface) {
+            containerColor = MaterialTheme.colorScheme.surface, contentWindowInsets = { SheetInsets }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 shown.forEach { ZoneDetails(it, Advisories.forZone(advisories, it.id)) }
@@ -245,7 +246,7 @@ fun MapScreen(repository: ZoneRepository) {
     if (showGeneral) {
         ModalBottomSheet(onDismissRequest = { showGeneral = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
-            containerColor = MaterialTheme.colorScheme.surface) {
+            containerColor = MaterialTheme.colorScheme.surface, contentWindowInsets = { SheetInsets }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text("General advisories", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
@@ -315,7 +316,7 @@ private fun Legend(modifier: Modifier = Modifier) {
             }
             if (open) {
                 LegendRow(Color(SANCTUARY_LINE), "Fish sanctuary")
-                LegendRow(Color(OTHER_LINE), "Other restricted zone")
+                LegendRow(Color(OTHER_LINE), zoneTypeLabel("other"))
                 LegendRow(Color(INACTIVE_LINE), "Not active today")
             }
         }
@@ -341,7 +342,10 @@ private fun ZoneDetails(zone: Zone, advisories: List<Advisory>) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Badge(zoneTypeLabel(zone.zoneType), container = MaterialTheme.colorScheme.secondaryContainer,
                     content = MaterialTheme.colorScheme.onSecondaryContainer, icon = null)
-                if (active) Badge("Active now") else Badge("Not active today",
+                // Neutral teal: red is kept for "Inside: <zone>" and advisories only.
+                if (active) Badge("Active", container = MaterialTheme.colorScheme.tertiaryContainer,
+                    content = MaterialTheme.colorScheme.onTertiaryContainer, icon = null)
+                else Badge("Not active today",
                     container = MaterialTheme.colorScheme.surfaceVariant, content = MaterialTheme.colorScheme.onSurfaceVariant, icon = null)
             }
         }
@@ -360,9 +364,10 @@ private fun Detail(title: String, text: String) {
     }
 }
 
-/** "fish_sanctuary" → "Fish sanctuary". */
+/** "fish_sanctuary" → "Fish sanctuary"; "other" is shown as "Protected area" (display text only, the data stays "other"). */
 private fun zoneTypeLabel(type: String) =
-    type.replace('_', ' ').trim().replaceFirstChar { it.uppercase() }.ifBlank { "Restricted zone" }
+    if (type.trim() == "other") "Protected area"
+    else type.replace('_', ' ').trim().replaceFirstChar { it.uppercase() }.ifBlank { "Restricted zone" }
 
 private fun activeDates(zone: Zone): String? {
     fun d(text: String) = runCatching {

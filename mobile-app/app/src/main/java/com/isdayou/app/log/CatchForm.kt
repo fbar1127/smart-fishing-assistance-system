@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.isdayou.app.data.SpeciesRepository
 import com.isdayou.app.ui.theme.SectionLabel
+import com.isdayou.app.ui.theme.SheetInsets
 import com.isdayou.app.ui.theme.TouchTarget
 import java.util.Locale
 
@@ -96,6 +97,7 @@ fun CatchFormSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { SheetInsets },
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),

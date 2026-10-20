@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -112,3 +115,10 @@ fun Badge(
 fun SectionLabel(text: String, color: Color = MaterialTheme.colorScheme.primary) {
     Text(text, style = MaterialTheme.typography.titleSmall, color = color)
 }
+
+/**
+ * Window insets for every bottom sheet: the status bar at the top (so a fully expanded sheet's drag handle and title
+ * start below the clock and battery) and the navigation bar / keyboard at the bottom.
+ */
+val SheetInsets: WindowInsets
+    @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom)

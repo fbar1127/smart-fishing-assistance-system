@@ -154,7 +154,7 @@ private fun CatchesTab(repo: LogRepository, species: SpeciesRepository?) {
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             // Room at the bottom so the "Add catch" button never covers the last card.
-            contentPadding = PaddingValues(start = Space.screen, end = Space.screen, bottom = 96.dp),
+            contentPadding = PaddingValues(start = Space.screen, end = Space.screen, bottom = 112.dp),
         ) {
             item { Summary(repo, species) }
             if (catches.isEmpty()) item { EmptyState("No catches yet. Tap Add catch to start.") }
@@ -306,7 +306,7 @@ private fun CatchCard(c: CatchLog, species: SpeciesRepository?, zoneName: String
 private fun IdentificationsTab(repo: LogRepository, species: SpeciesRepository?) {
     val records by repo.identifications.collectAsState(initial = emptyList())
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(start = Space.screen, end = Space.screen, bottom = Space.screen)) {
+        contentPadding = PaddingValues(start = Space.screen, end = Space.screen, bottom = 96.dp)) {
         item {
             Text("Every photo you identify is saved here, also \"Not sure\" results.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)

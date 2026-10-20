@@ -54,6 +54,7 @@ import com.isdayou.app.sync.Advisory
 import com.isdayou.app.ui.theme.Badge
 import com.isdayou.app.ui.theme.ScreenTitle
 import com.isdayou.app.ui.theme.SectionLabel
+import com.isdayou.app.ui.theme.SheetInsets
 import com.isdayou.app.ui.theme.Space
 import com.isdayou.app.ui.theme.TouchTarget
 
@@ -122,7 +123,7 @@ fun LibraryScreen(species: Result<SpeciesRepository>) {
     openId?.let { id -> repo.byIndex(id) }?.let { s ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
         ModalBottomSheet(onDismissRequest = { openId = null }, sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surface) {
+            containerColor = MaterialTheme.colorScheme.surface, contentWindowInsets = { SheetInsets }) {
             SpeciesDetails(s, Advisories.forSpecies(advisories, s.index))
         }
     }
