@@ -106,7 +106,8 @@ fun ZoneAlertsSetup() {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (allOn) {
                         Text("IsdaYou will warn you when you enter a restricted zone, even when the app is closed.")
-                        Text("Your location is checked only on this phone. It is never uploaded or shared.",
+                        Text("Zone checks run only on this phone. Your live location is never uploaded. " +
+                            "If sharing is on, your shared catches and fish identifications include where they were made.",
                             fontWeight = FontWeight.SemiBold)
                         Text("You can turn this off anytime in the phone's Settings.", style = MaterialTheme.typography.bodySmall)
                         return@Column
@@ -117,7 +118,8 @@ fun ZoneAlertsSetup() {
                     Text("• Notifications, to show the warning.")
                     Text("• Location \"Allow all the time\", so Android can wake IsdaYou near a zone. " +
                         "On the next screen, choose \"Allow all the time\".")
-                    Text("Your location is checked only on this phone. It is never uploaded or shared.",
+                    Text("Zone checks run only on this phone. Your live location is never uploaded. " +
+                            "If sharing is on, your shared catches and fish identifications include where they were made.",
                         fontWeight = FontWeight.SemiBold)
                     val missing = buildList {
                         if (!precise) add("precise location")
