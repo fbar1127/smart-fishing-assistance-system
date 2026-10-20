@@ -196,6 +196,31 @@ class UploadSyncTest {
         assertEquals(listOf("c1"), dao.pendingDeletes().map { it.id })
     }
 
+    @Test fun deletingAnUploadedIdentificationDeletesItOnTheServer() = runBlocking {
+        dao.insertIdentification(ident("i1"))
+        run(FakeServer())
+        dao.insertIdentification(ident("never"))
+        store.deleteIdentification("i1")
+        store.deleteIdentification("never")                          // never uploaded: nothing to delete on the server
+        assertNull(dao.identification("i1"))
+        assertNull(dao.identification("never"))
+        assertEquals(listOf("i1"), dao.pendingDeletes().map { it.id })
+
+        val server = FakeServer()
+        val out = run(server)
+        assertEquals(listOf("i1"), server.ids(UploadSync.DELETE_IDENTIFICATION))
+        assertEquals(1, out.deleted)
+        assertTrue(dao.pendingDeletes().isEmpty())
+    }
+
+    @Test fun identificationDeletedWhileBeingSentGetsAServerDelete() = runBlocking {
+        dao.insertIdentification(ident("i1"))
+        val sent = dao.identificationsToUpload().single()
+        dao.deleteIdentification("i1")
+        assertFalse(store.markIdentificationUploaded(sent, 100))
+        assertEquals(listOf("i1"), dao.pendingDeletes().map { it.id })
+    }
+
     @Test fun deleteWhatIAlreadySharedRunsWithConsentOffAndResetsSyncState() = runBlocking {
         dao.insertIdentification(ident("i1"))
         dao.insertCatch(catch("c1"))

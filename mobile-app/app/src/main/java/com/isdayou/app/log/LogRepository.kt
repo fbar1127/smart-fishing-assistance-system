@@ -85,6 +85,14 @@ class LogRepository private constructor(context: Context) {
         }
     }
 
+    /** Deletes on the phone; if the identification was shared, the upload also deletes it on the server. */
+    fun deleteIdentification(id: String) {
+        scope.launch {
+            sync.deleteIdentification(id)
+            UploadSync.requestIfSharing(app)
+        }
+    }
+
     /** Saves the sharing choice (Settings) and starts or stops the uploads. */
     fun setSharing(share: Boolean, alsoDelete: Boolean = false) {
         scope.launch {

@@ -18,11 +18,17 @@ class LogSyncStore(private val db: LogDatabase) {
     /** True when this phone has the identification but the server does not have it yet. */
     suspend fun identificationNotOnServer(id: String): Boolean = dao.identificationNotOnServer(id)
 
-    /** Marks [sent] as uploaded at [at]. Returns false (still pending) if the row changed meanwhile. */
+    /**
+     * Marks [sent] as uploaded at [at]. Returns false (still pending) if the row changed meanwhile. If it was deleted
+     * on the phone while it was being sent, the server now has it, so a server delete is queued.
+     */
     suspend fun markIdentificationUploaded(sent: IdentificationRecord, at: Long): Boolean = db.withTransaction {
-        val unchanged = dao.identification(sent.id) == sent
-        if (unchanged) dao.setIdentificationUploaded(sent.id, at)
-        unchanged
+        val current = dao.identification(sent.id)
+        when {
+            current == null -> { dao.insertPendingDelete(PendingDelete(sent.id, PendingDelete.IDENTIFICATIONS)); false }
+            current == sent -> { dao.setIdentificationUploaded(sent.id, at); true }
+            else -> false
+        }
     }
 
     /**
@@ -43,6 +49,13 @@ class LogSyncStore(private val db: LogDatabase) {
         val c = dao.catchById(id)
         if (c?.uploadedAt != null) dao.insertPendingDelete(PendingDelete(id, PendingDelete.CATCH_LOGS))
         dao.deleteCatch(id)
+    }
+
+    /** Deletes an identification on the phone; if the server has it, remembers to delete it there too. */
+    suspend fun deleteIdentification(id: String) = db.withTransaction {
+        val r = dao.identification(id)
+        if (r?.uploadedAt != null) dao.insertPendingDelete(PendingDelete(id, PendingDelete.IDENTIFICATIONS))
+        dao.deleteIdentification(id)
     }
 
     /** After the server deleted everything of this install: every log is "never uploaded" again. */

@@ -305,6 +305,7 @@ private fun CatchCard(c: CatchLog, species: SpeciesRepository?, zoneName: String
 @Composable
 private fun IdentificationsTab(repo: LogRepository, species: SpeciesRepository?) {
     val records by repo.identifications.collectAsState(initial = emptyList())
+    var deleting by remember { mutableStateOf<IdentificationRecord?>(null) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(start = Space.screen, end = Space.screen, bottom = 96.dp)) {
         item {
@@ -312,36 +313,65 @@ private fun IdentificationsTab(repo: LogRepository, species: SpeciesRepository?)
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (records.isEmpty()) item { EmptyState("No identifications yet. Use the Identify tab.") }
-        items(records, key = { it.id }) { r ->
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FishCircle()
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (r.confident) {
-                            // Shown by stable species id; a label without a species.json entry is shown by its name.
-                            Text(r.speciesId?.let { speciesName(species, it) } ?: r.label, style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        } else {
-                            Text("Best guess: ${r.label}", style = MaterialTheme.typography.titleMedium, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // Amber "Not sure", the same as the card on the Identify tab.
-                            if (!r.confident) {
-                                Pill("Not sure", NotSureContainer, OnNotSure)
-                                Spacer(Modifier.width(6.dp))
-                            }
-                            Pill("%.0f%%".format(r.confidence * 100))
-                            Spacer(Modifier.width(8.dp))
-                            Text(date(r.createdAt), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (r.latitude != null) {
-                            Text("Location saved", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+        items(records, key = { it.id }) { r -> IdentificationCard(r, species, onDelete = { deleting = r }) }
+    }
+
+    deleting?.let { r ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            icon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Delete this identification?") },
+            text = { Text("${identificationName(r, species)}, ${date(r.createdAt)}. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = { repo.deleteIdentification(r.id); deleting = null }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+// Shown by stable species id; a label without a species.json entry is shown by its name.
+private fun identificationName(r: IdentificationRecord, species: SpeciesRepository?) =
+    if (r.confident) r.speciesId?.let { speciesName(species, it) } ?: r.label else "Best guess: ${r.label}"
+
+@Composable
+private fun IdentificationCard(r: IdentificationRecord, species: SpeciesRepository?, onDelete: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            FishCircle()
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(identificationName(r, species), style = MaterialTheme.typography.titleMedium,
+                    color = if (r.confident) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Amber "Not sure", the same as the card on the Identify tab.
+                    if (!r.confident) {
+                        Pill("Not sure", NotSureContainer, OnNotSure)
+                        Spacer(Modifier.width(6.dp))
                     }
+                    Pill("%.0f%%".format(r.confidence * 100))
+                    Spacer(Modifier.width(8.dp))
+                    Text(date(r.createdAt), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (r.latitude != null) {
+                    Text("Location saved", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "More options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    // Always asks first (the confirm dialog in IdentificationsTab).
+                    DropdownMenuItem(text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                        onClick = { menu = false; onDelete() })
                 }
             }
         }

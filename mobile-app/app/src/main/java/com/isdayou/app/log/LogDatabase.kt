@@ -40,6 +40,10 @@ interface LogDao {
     @Query("SELECT * FROM identifications WHERE id = :id")
     suspend fun identification(id: String): IdentificationRecord?
 
+    /** Use [LogSyncStore.deleteIdentification], which also remembers a server delete when it was uploaded. */
+    @Query("DELETE FROM identifications WHERE id = :id")
+    suspend fun deleteIdentification(id: String)
+
     // ---- Catches ----
 
     @Insert suspend fun insertCatch(log: CatchLog)
