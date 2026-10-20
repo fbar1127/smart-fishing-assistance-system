@@ -56,6 +56,7 @@ import com.isdayou.app.ui.theme.ScreenTitle
 import com.isdayou.app.ui.theme.SectionLabel
 import com.isdayou.app.ui.theme.SheetInsets
 import com.isdayou.app.ui.theme.Space
+import com.isdayou.app.ui.theme.ThreatOrange
 import com.isdayou.app.ui.theme.TouchTarget
 
 /** Library filters. Laguna = species ids 0–30, Cebu = 31–44 (species.json `index`), Invasive = its advisory type. */
@@ -64,6 +65,7 @@ private enum class LibraryFilter(val label: String, val matches: (Species) -> Bo
     LAGUNA("Freshwater (Laguna)", { it.index in 0..30 }),
     CEBU("Marine (Cebu)", { it.index in 31..44 }),
     INVASIVE("Invasive", { it.advisoryType == "invasive" }),
+    THREATENED("Threatened", { it.isThreatened }),   // any conservation status other than not_set
 }
 
 /** Offline species library (BR03). Reads assets/species.json and the advisories cached in Room; no internet needed. */
@@ -166,9 +168,11 @@ private fun SpeciesRow(s: Species, hasAdvisories: Boolean, onClick: () -> Unit) 
                     Text(s.scientificName, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (s.advisoryType == "invasive" || hasAdvisories) {
+                val threat = s.conservationLabel
+                if (s.advisoryType == "invasive" || hasAdvisories || threat != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (s.advisoryType == "invasive") SmallBadge("Invasive")
+                        if (threat != null) SmallBadge(threat, container = ThreatOrange)
                         if (hasAdvisories) SmallBadge("Advisory")
                     }
                 }
@@ -189,10 +193,10 @@ internal fun LetterCircle(name: String) {
     }
 }
 
-/** A small red pill, e.g. "Invasive". */
+/** A small red pill, e.g. "Invasive" (orange for a conservation status). */
 @Composable
-private fun SmallBadge(text: String) {
-    Surface(color = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError, shape = RoundedCornerShape(50)) {
+private fun SmallBadge(text: String, container: Color = MaterialTheme.colorScheme.error) {
+    Surface(color = container, contentColor = MaterialTheme.colorScheme.onError, shape = RoundedCornerShape(50)) {
         Text(text, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
@@ -215,6 +219,7 @@ private fun SpeciesDetails(s: Species, advisories: List<Advisory>) {
                 Text("Local names: ${s.localNames.joinToString()}", style = MaterialTheme.typography.bodyMedium)
             }
         }
+        ConservationCard(s)   // nothing for not_set species
         if (s.advisoryType != "none") {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,

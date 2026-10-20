@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.isdayou.app.data.SpeciesRepository
+import com.isdayou.app.ui.ConservationCard
 import com.isdayou.app.ui.theme.SectionLabel
 import com.isdayou.app.ui.theme.SheetInsets
 import com.isdayou.app.ui.theme.TouchTarget
@@ -160,6 +161,9 @@ fun CatchFormSheet(
             }
             // Shown inline, because a weight error is hidden while the details are folded.
             if (showErrors && !more) input.weightError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+            // Threatened species: a warning only, saving is not blocked.
+            speciesId?.let { species?.byIndex(it) }?.let { ConservationCard(it) }
 
             Button(onClick = {
                 val id = speciesId

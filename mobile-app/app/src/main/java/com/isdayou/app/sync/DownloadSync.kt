@@ -52,6 +52,9 @@ object DownloadSync {
         val reference = ReferenceDatabase.get(context).reference()
         // Step 9: Room version 2 added advisoryType and authority; download all advisories once to fill them in.
         SyncStatus.resetOnce(context, "advisories", "step9")
+        // Room version 3 added the conservation status; download all species once, in case a status was set
+        // while this phone still ran an app version that did not save it.
+        SyncStatus.resetOnce(context, "species", "conservation")
 
         table(context, client, "zones_geojson") { zones.upsertAll(SupabaseRows.all(it, SupabaseRows::zone)) }
         table(context, client, "species") { reference.upsertSpecies(SupabaseRows.all(it, SupabaseRows::species)) }

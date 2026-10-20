@@ -58,6 +58,19 @@ class SupabaseRowsTest {
         assertEquals("", s.scientificName)
         assertEquals(listOf("kandule"), s.localNames)
         assertEquals("invasive", s.toSpecies().advisoryType)
+        // A server without species_conservation.sql sends no conservation columns: not_set.
+        assertEquals("not_set", s.conservationStatus)
+        assertFalse(s.toSpecies().isThreatened)
+    }
+
+    @Test
+    fun speciesRowReadsConservationStatus() {
+        val json = rows("""[{"id":2,"common_name":"Ayungin","conservation_status":"endangered",
+            "conservation_note":null,"conservation_source":"BFAR FAO 123","updated_at":"2026-10-20T01:00:00+00:00"}]""")
+        val s = SupabaseRows.all(json, SupabaseRows::species).single().toSpecies()
+        assertEquals("Endangered", s.conservationLabel)
+        assertEquals("", s.conservationNote)
+        assertEquals("BFAR FAO 123", s.conservationSource)
     }
 
     @Test

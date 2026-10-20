@@ -28,10 +28,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -46,6 +48,8 @@ import com.isdayou.app.ml.ModelLoader
 import com.isdayou.app.ml.ModelState
 import com.isdayou.app.ml.SharedClassifier
 import com.isdayou.app.sync.DownloadSync
+import com.isdayou.app.sync.ReferenceDatabase
+import com.isdayou.app.sync.SpeciesRow
 import com.isdayou.app.ui.IdentifyScreen
 import com.isdayou.app.ui.LibraryScreen
 import com.isdayou.app.ui.WelcomeScreen
@@ -122,9 +126,14 @@ private val tabs = listOf(
 )
 
 @Composable
-private fun App(classifier: ModelLoader<FishClassifier>, species: Result<SpeciesRepository>, zones: ZoneRepository, initialTab: Int) {
+private fun App(classifier: ModelLoader<FishClassifier>, bundled: Result<SpeciesRepository>, zones: ZoneRepository, initialTab: Int) {
     var selected by rememberSaveable { mutableIntStateOf(initialTab) }
     val model by classifier.state.collectAsState()
+    // species.json plus the conservation status admins set in the portal (downloaded into Room, works offline).
+    val context = LocalContext.current
+    val syncedFlow = remember { ReferenceDatabase.get(context).reference().observeSpecies() }
+    val synced by syncedFlow.collectAsState(initial = emptyList())
+    val species = remember(bundled, synced) { bundled.map { it.withConservation(synced.map(SpeciesRow::toSpecies)) } }
     Scaffold(
         topBar = { BrandTopBar() },
         bottomBar = {

@@ -23,7 +23,31 @@ data class Species(
     val advisoryType: String = "none",   // "none" or "invasive" (Knifefish, Janitor Fish)
     val advisoryText: String = "",
     val source: String = "",
-)
+    // Set by admins in the web portal (species_conservation.sql). Every species starts as "not_set"; a missing
+    // field in species.json means not_set too. Only the synced value from Supabase can change it.
+    val conservationStatus: String = Conservation.NOT_SET,
+    val conservationNote: String = "",
+    val conservationSource: String = "",
+) {
+    /** "Vulnerable", "Endangered" or "Critically endangered"; null for not_set (or a value this app does not know). */
+    val conservationLabel: String? get() = Conservation.label(conservationStatus)
+
+    val isThreatened: Boolean get() = conservationLabel != null
+}
+
+object Conservation {
+    const val NOT_SET = "not_set"
+
+    /** Shown when the admin left the note empty. */
+    const val DEFAULT_NOTE = "This species is listed as threatened. Check BFAR or your LGU rules before keeping it."
+
+    fun label(status: String): String? = when (status.trim()) {
+        "vulnerable" -> "Vulnerable"
+        "endangered" -> "Endangered"
+        "critically_endangered" -> "Critically endangered"
+        else -> null
+    }
+}
 
 class SpeciesRepository(entries: List<Species>) {
     constructor(context: Context) : this(parse(context.assets.open("species.json").bufferedReader().readText()))
@@ -40,6 +64,21 @@ class SpeciesRepository(entries: List<Species>) {
 
     /** Labels the model can predict that have no species.json entry (shown as "Details coming soon"). */
     fun missingLabels(labels: List<String>): List<String> = labels.filter { byName(it) == null }
+
+    /**
+     * The same species with the conservation status downloaded from Supabase (cached in Room), matched by stable id.
+     * Only the conservation fields are taken; species without a synced row keep the species.json values.
+     */
+    fun withConservation(synced: List<Species>): SpeciesRepository {
+        if (synced.isEmpty()) return this
+        val byId = synced.associateBy { it.index }
+        return SpeciesRepository(all.map { s ->
+            byId[s.index]?.let {
+                s.copy(conservationStatus = it.conservationStatus, conservationNote = it.conservationNote,
+                    conservationSource = it.conservationSource)
+            } ?: s
+        })
+    }
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }

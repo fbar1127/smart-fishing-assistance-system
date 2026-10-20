@@ -29,6 +29,11 @@ val NotSureContainer = Color(0xFFFFF4D6)
 val NotSureBorder = Color(0xFFB26A00)
 val OnNotSure = Color(0xFF5C3A00)     // 9.3:1 on its container
 
+// Threatened species (conservation status set by admins): orange, between the red warnings and the amber "Not sure".
+val ThreatOrange = Color(0xFFC2410C)  // badges; 5.2:1 with white
+val ThreatContainer = Color(0xFFFFEDD5)
+val OnThreat = Color(0xFF7C2D12)      // 9.0:1 on its container
+
 /** Full Material 3 light scheme from the palette. Dynamic colour (Material You) is not used, so this always shows. */
 val IsdaYouColors = lightColorScheme(
     primary = Navy,

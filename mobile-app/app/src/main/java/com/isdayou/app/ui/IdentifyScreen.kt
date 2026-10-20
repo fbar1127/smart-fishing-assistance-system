@@ -355,6 +355,7 @@ private fun ResultCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (info.advisoryType != "none") AdvisoryBanner(info.advisoryType, info.advisoryText)
+                    ConservationCard(info)   // threatened species only; nothing for not_set
                 }
             } else {
                 Text("Try a clearer photo: side view, good light, no blur.")

@@ -32,12 +32,17 @@ data class SpeciesRow(
     val advisoryText: String,
     val source: String,
     val updatedAt: String,
+    val conservationStatus: String = "not_set",   // not_set | vulnerable | endangered | critically_endangered
+    val conservationNote: String = "",
+    val conservationSource: String = "",
 ) {
     /** Same shape as an entry of assets/species.json, so the Library can use either. */
     fun toSpecies() = Species(
         index = id, commonName = commonName, scientificName = scientificName, localNames = localNames,
         description = description, habitat = habitat, averageSize = averageSize,
         advisoryType = advisoryType, advisoryText = advisoryText, source = source,
+        conservationStatus = conservationStatus, conservationNote = conservationNote,
+        conservationSource = conservationSource,
     )
 }
 
@@ -90,7 +95,7 @@ class ListConverter {
  * Cache of the species and advisories downloaded by Step 5a. Zones are cached in [com.isdayou.app.geo.ZoneDatabase].
  * Empty until the first successful sync; until then the app uses the bundled assets.
  */
-@Database(entities = [SpeciesRow::class, Advisory::class], version = 2, exportSchema = false)
+@Database(entities = [SpeciesRow::class, Advisory::class], version = 3, exportSchema = false)
 @TypeConverters(ListConverter::class)
 abstract class ReferenceDatabase : RoomDatabase() {
     abstract fun reference(): ReferenceDao
@@ -112,9 +117,23 @@ abstract class ReferenceDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_1_2_SQL.forEach(db::execSQL)
         }
 
+        /**
+         * Version 2 → 3: species get the conservation status set by admins (species_conservation.sql).
+         * Only added, so the cache stays; old rows are not_set until the sync downloads them again.
+         */
+        val MIGRATION_2_3_SQL = listOf(
+            "ALTER TABLE species ADD COLUMN conservationStatus TEXT NOT NULL DEFAULT 'not_set'",
+            "ALTER TABLE species ADD COLUMN conservationNote TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE species ADD COLUMN conservationSource TEXT NOT NULL DEFAULT ''",
+        )
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_2_3_SQL.forEach(db::execSQL)
+        }
+
         fun get(context: Context): ReferenceDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, ReferenceDatabase::class.java, "reference.db")
-                .addMigrations(MIGRATION_1_2)   // never fallbackToDestructiveMigration: the cache must survive updates
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)   // never fallbackToDestructiveMigration: the cache must survive updates
                 .build().also { instance = it }
         }
     }

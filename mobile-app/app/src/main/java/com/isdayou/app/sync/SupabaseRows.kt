@@ -61,6 +61,9 @@ object SupabaseRows {
         advisoryText = row.text("advisory_text") ?: "",
         source = row.text("source") ?: "",
         updatedAt = row.text("updated_at") ?: "",
+        conservationStatus = row.text("conservation_status") ?: "not_set",   // species_conservation.sql
+        conservationNote = row.text("conservation_note") ?: "",
+        conservationSource = row.text("conservation_source") ?: "",
     ) }
 
     fun advisory(row: JsonObject): Advisory? = row.text("id")?.let { id -> Advisory(
