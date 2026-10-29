@@ -1,4 +1,4 @@
-# CLAUDE.md — rules for every coding session on IsdaYou
+# DEVELOPMENT_GUIDE.md — rules for every coding session on IsdaYou
 
 IsdaYou is a native Android app (Kotlin, Jetpack Compose) for municipal fishers on Laguna de Bay.
 It identifies 45 fish species (31 Laguna + 14 Cebu) on-device and warns fishers about restricted zones and lake advisories,
