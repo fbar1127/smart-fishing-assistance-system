@@ -12,8 +12,7 @@ Team: Baring, Francis Troy T. · Sotto, Franc Louwi · Ugbaniel, Jake · Villara
 | `mobile-app/` | Android Studio project (Kotlin, Jetpack Compose, minSdk 28) |
 | `backend/supabase/` | Database schema (PostgreSQL + PostGIS on Supabase), zone template, species seeder |
 | `ml/` | Dataset audit and training scripts (run in Colab/Kaggle); model details |
-| `docs/BUILD_PLAN.md` | Two-person build plan to 20 Oct 2026, with a Claude prompt for each step |
-| `CLAUDE.md` | Rules every coding session must follow |
+| `docs/BUILD_PLAN.md` | Project build plan and implementation steps |
 
 ## Run the app
 1. Open `mobile-app/` in Android Studio and let Gradle sync.
