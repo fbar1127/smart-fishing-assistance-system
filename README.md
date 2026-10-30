@@ -18,3 +18,4 @@ Team: Baring, Francis Troy T. · Sotto, Franc Louwi · Ugbaniel, Jake · Villara
 1. Open `mobile-app/` in Android Studio and let Gradle sync.
 2. Copy `species_classifier.tflite` into `mobile-app/app/src/main/assets/` (see the README there).
 3. Connect the phone with USB debugging on, and press ▶ Run.
+ 
