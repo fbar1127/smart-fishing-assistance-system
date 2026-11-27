@@ -160,6 +160,9 @@ button.block { width: 100%; padding: 11px 18px; }
 
 /* Species page */
 .split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 18px; align-items: start; }
+.split.single { grid-template-columns: minmax(0, 1fr); }
+.editor-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.editor-head h2 { margin: 0; }
 .search { margin: 0 0 10px; }
 .table-wrap { max-height: calc(100vh - 200px); overflow: auto; border-radius: var(--radius-sm); }
 table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }

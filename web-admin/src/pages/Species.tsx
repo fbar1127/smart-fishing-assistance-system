@@ -147,17 +147,27 @@ export default function Species() {
     setMessage({ kind: 'success', text: `Saved ${saved.common_name}. Phones get the change on their next sync.` })
   }
 
+  const isOpen = Boolean(selected && form)
+
+  function close() {
+    setSelected(null)
+    setForm(null)
+    setMessage(null)
+  }
+
   return (
     <>
       <h1>Species</h1>
-      <div className="split">
+      <div className={isOpen ? 'split' : 'split single'}>
         <section className="card list">
           <input className="search" placeholder="Search by id, name or local name…" value={search} onChange={(e) => setSearch(e.target.value)} />
           {loading && <p className="muted">Loading species…</p>}
           {loadError && <div className="msg error">{loadError}</div>}
           {!loading && !loadError && (
             <>
-              <p className="muted small">{shown.length} of {rows.length} species</p>
+              <p className="muted small">
+                {shown.length} of {rows.length} species{!isOpen && ' · Click a species to edit it'}
+              </p>
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -165,7 +175,7 @@ export default function Species() {
                   </thead>
                   <tbody>
                     {shown.map((s) => (
-                      <tr key={s.id} className={selected?.id === s.id ? 'selected' : ''} onClick={() => open(s)}>
+                      <tr key={s.id} className={selected?.id === s.id ? 'selected' : ''} onClick={() => (selected?.id === s.id ? close() : open(s))}>
                         <td>{s.id}</td>
                         <td>{s.common_name}</td>
                         <td><i>{s.scientific_name}</i></td>
@@ -182,12 +192,13 @@ export default function Species() {
           )}
         </section>
 
-        <section className="card editor">
-          {!selected || !form ? (
-            <p className="muted">Click a species to edit it.</p>
-          ) : (
+        {selected && form && (
+          <section className="card editor">
             <form onSubmit={save}>
-              <h2>Edit species</h2>
+              <div className="editor-head">
+                <h2>Edit species</h2>
+                <button type="button" className="secondary small" onClick={close} aria-label="Close edit panel">✕ Close</button>
+              </div>
               <label>ID (read-only)<input value={selected.id} readOnly disabled /></label>
               <label>Common name<input value={form.common_name} onChange={(e) => set('common_name', e.target.value)} required /></label>
               <label>Scientific name<input value={form.scientific_name} onChange={(e) => set('scientific_name', e.target.value)} /></label>
@@ -230,8 +241,8 @@ export default function Species() {
                 </button>
               </div>
             </form>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </>
   )
