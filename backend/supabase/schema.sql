@@ -77,8 +77,8 @@ create table if not exists catch_logs (
   caught_at   timestamptz not null,
   notes       text default '',
   gear        text check (gear in ('hook_and_line','gill_net','fish_trap','cast_net','spear','other')),
-  zone_id     uuid,                          -- zone the fisher was inside when logging (no FK, see add_log_columns.sql)
-  identification_id uuid                     -- the identification this catch came from
+  zone_id     uuid references zones(id) on delete set null, -- zone the fisher was inside when logging
+  identification_id uuid references identifications(id) on delete set null -- the identification this catch came from
 );
 
 -- 5. What the phone downloads: zones as GeoJSON text (easy to parse in Kotlin)

@@ -2,6 +2,7 @@ package com.isdayou.app.sync
 
 import com.isdayou.app.log.CatchLog
 import com.isdayou.app.log.IdentificationRecord
+import com.isdayou.app.log.PendingDelete
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonArray
@@ -91,5 +92,26 @@ class UploadRowsTest {
     @Test fun deleteBodies() {
         assertEquals(setOf("p_id", "p_device_id"), UploadRows.delete(identId, device).keys)
         assertEquals(setOf("p_device_id"), UploadRows.deviceOnly(device).keys)
+    }
+
+    @Test fun syncBatchCombinesDeletesIdentificationsAndCatches() {
+        val r = IdentificationRecord(
+            id = identId, createdAt = at, speciesId = 30, label = "Tilapia", confidence = 0.87f,
+            top3 = """[{"index":30,"label":"Tilapia","p":0.87}]""", confident = true, modelName = "m",
+        )
+        val c = CatchLog(id = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", createdAt = at, speciesId = 30, quantity = 2, identificationId = identId)
+        val deletes = listOf(
+            PendingDelete("d1", PendingDelete.CATCH_LOGS),
+            PendingDelete("d2", PendingDelete.IDENTIFICATIONS),
+        )
+        val j = UploadRows.syncBatch(device, deletes, listOf(r), listOf(c))
+        assertEquals(
+            setOf("p_device_id", "p_delete_catches", "p_delete_identifications", "p_identifications", "p_catch_logs"),
+            j.keys,
+        )
+        assertEquals(listOf("d1"), j["p_delete_catches"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("d2"), j["p_delete_identifications"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(1, j["p_identifications"]!!.jsonArray.size)
+        assertEquals(1, j["p_catch_logs"]!!.jsonArray.size)
     }
 }

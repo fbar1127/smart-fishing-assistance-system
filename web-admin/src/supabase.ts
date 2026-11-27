@@ -10,6 +10,13 @@ export const configError =
 
 export const supabase = createClient(url || 'http://localhost', key || 'missing')
 
+/** Ephemeral client for creating another admin via signUp without replacing the current admin's session. */
+export function createIsolatedAuthClient() {
+  return createClient(url || 'http://localhost', key || 'missing', {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+}
+
 /** Turns a Supabase error into a sentence an admin can act on. */
 export function explainError(error: { message: string; code?: string }): string {
   if (error.code === '42501') return `Permission denied by Row Level Security. Is this account in the admins table? (${error.message})`

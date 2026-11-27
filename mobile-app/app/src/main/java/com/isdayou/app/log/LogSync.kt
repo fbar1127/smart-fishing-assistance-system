@@ -58,6 +58,33 @@ class LogSyncStore(private val db: LogDatabase) {
         dao.deleteIdentification(id)
     }
 
+    /**
+     * Marks a whole synced batch (deletes + identifications + catches) in one Room transaction.
+     * Rows edited or deleted while the request was in flight stay pending (or queue a delete) as usual.
+     */
+    suspend fun markBatchSynced(
+        deletes: List<PendingDelete>,
+        identifications: List<IdentificationRecord>,
+        catches: List<CatchLog>,
+        at: Long,
+    ) = db.withTransaction {
+        deletes.forEach { dao.removePendingDelete(it.id) }
+        identifications.forEach { sent ->
+            val current = dao.identification(sent.id)
+            when {
+                current == null -> dao.insertPendingDelete(PendingDelete(sent.id, PendingDelete.IDENTIFICATIONS))
+                current == sent -> dao.setIdentificationUploaded(sent.id, at)
+            }
+        }
+        catches.forEach { sent ->
+            val current = dao.catchById(sent.id)
+            when {
+                current == null -> dao.insertPendingDelete(PendingDelete(sent.id, PendingDelete.CATCH_LOGS))
+                current == sent -> dao.setCatchUploaded(sent.id, at)
+            }
+        }
+    }
+
     /** After the server deleted everything of this install: every log is "never uploaded" again. */
     suspend fun resetAfterServerDelete() = db.withTransaction {
         dao.resetIdentificationsSync()

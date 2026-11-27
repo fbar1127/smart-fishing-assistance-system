@@ -14,8 +14,7 @@ alter table catch_logs add column if not exists gear text
   check (gear in ('hook_and_line','gill_net','fish_trap','cast_net','spear','other'));
 
 -- The active zone the fisher was inside when logging the catch (offline point-in-polygon on the phone).
--- No foreign key: a bundled zone may not exist in this project, and the upload must not fail because of it.
 alter table catch_logs add column if not exists zone_id uuid;
 
--- The identification this catch came from ("Log this catch"). No foreign key: the two may upload in either order.
+-- The identification this catch came from ("Log this catch").
 alter table catch_logs add column if not exists identification_id uuid;

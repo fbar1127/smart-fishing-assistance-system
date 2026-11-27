@@ -25,8 +25,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -49,6 +51,7 @@ object UploadSync {
     private const val PERIODIC = "upload-sync-periodic"
 
     // The server functions (fixed names; nothing is built from data).
+    const val SYNC_BATCH = "sync_my_logs"
     const val UPSERT_IDENTIFICATION = "upsert_identification"
     const val UPSERT_CATCH = "upsert_catch_log"
     const val DELETE_IDENTIFICATION = "delete_my_identification"
@@ -115,7 +118,33 @@ object UploadSync {
             out = out.copy(deletedAll = true)
         }
 
-        for (d in store.pendingDeletes()) {
+        val deletes = store.pendingDeletes()
+        val idents = store.identificationsToUpload()
+        val allCatches = store.catchesToUpload()
+        if (deletes.isEmpty() && idents.isEmpty() && allCatches.isEmpty()) return out
+        if (!consent().shareLogs) return out
+
+        val identIdsInBatch = idents.mapTo(HashSet()) { it.id }
+        val eligibleCatches = allCatches.filter { c ->
+            c.identificationId == null ||
+                c.identificationId in identIdsInBatch ||
+                !store.identificationNotOnServer(c.identificationId)
+        }
+
+        // Preferred path: one atomic multi-table PostgreSQL transaction (sync_my_logs) across deletes,
+        // identifications, and catch_logs. If a single row fails validation (e.g. 400), fall back to
+        // per-row calls so valid rows still sync.
+        val batchBody = UploadRows.syncBatch(deviceId, deletes, idents, eligibleCatches)
+        val batchResult = runCatching { uploader.call(SYNC_BATCH, batchBody) }
+        if (batchResult.isSuccess) {
+            store.markBatchSynced(deletes, idents, eligibleCatches, now())
+            return out.copy(deleted = deletes.size, sent = idents.size + eligibleCatches.size)
+        }
+        val err = batchResult.exceptionOrNull()!!
+        if (err !is SupabaseException || err.code == 401 || err.code == 404) throw err
+        Log.w("UploadSync", "$SYNC_BATCH fell back to per-row sync: ${err.message}")
+
+        for (d in deletes) {
             if (!consent().shareLogs) return out
             val function = when (d.tableName) {
                 PendingDelete.IDENTIFICATIONS -> DELETE_IDENTIFICATION
@@ -129,7 +158,7 @@ object UploadSync {
             out = out.copy(deleted = out.deleted + 1)
         }
 
-        for (r in store.identificationsToUpload()) {
+        for (r in idents) {
             if (!consent().shareLogs) return out
             if (rowCall(uploader, UPSERT_IDENTIFICATION, UploadRows.identification(r, deviceId))) {
                 store.markIdentificationUploaded(r, now())
@@ -137,7 +166,7 @@ object UploadSync {
             } else out = out.copy(rejected = out.rejected + 1)
         }
 
-        for (c in store.catchesToUpload()) {
+        for (c in allCatches) {
             if (!consent().shareLogs) return out
             // Its identification is not on the server yet (it failed above): keep the catch pending.
             if (c.identificationId != null && store.identificationNotOnServer(c.identificationId)) continue
@@ -212,6 +241,27 @@ object UploadRows {
     }
 
     fun deviceOnly(deviceId: String): JsonObject = buildJsonObject { put("p_device_id", deviceId) }
+
+    fun syncBatch(
+        deviceId: String,
+        deletes: List<PendingDelete>,
+        identifications: List<IdentificationRecord>,
+        catches: List<CatchLog>,
+    ): JsonObject = buildJsonObject {
+        put("p_device_id", deviceId)
+        putJsonArray("p_delete_catches") {
+            deletes.filter { it.tableName == PendingDelete.CATCH_LOGS }.forEach { add(it.id) }
+        }
+        putJsonArray("p_delete_identifications") {
+            deletes.filter { it.tableName == PendingDelete.IDENTIFICATIONS }.forEach { add(it.id) }
+        }
+        putJsonArray("p_identifications") {
+            identifications.forEach { add(identification(it, deviceId)) }
+        }
+        putJsonArray("p_catch_logs") {
+            catches.forEach { add(catchLog(it, deviceId)) }
+        }
+    }
 }
 
 /** Calls `POST /rest/v1/rpc/<function>` with the publishable key in the `apikey` header only (like [SupabaseClient]). */

@@ -12,6 +12,8 @@ import com.isdayou.app.log.PendingDelete
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,12 +41,23 @@ class UploadSyncTest {
         val calls = mutableListOf<Pair<String, JsonObject>>()
         override suspend fun call(function: String, body: JsonObject) {
             if (offline) throw IOException("no connection")
-            val id = body["p_id"]?.jsonPrimitive?.content
-            if (id in reject) throw SupabaseException(400, "rejected")
+            if (function == UploadSync.SYNC_BATCH) {
+                val batchIds = buildList {
+                    body["p_delete_catches"]?.jsonArray?.forEach { add(it.jsonPrimitive.content) }
+                    body["p_delete_identifications"]?.jsonArray?.forEach { add(it.jsonPrimitive.content) }
+                    body["p_identifications"]?.jsonArray?.forEach { add(it.jsonObject["p_id"]!!.jsonPrimitive.content) }
+                    body["p_catch_logs"]?.jsonArray?.forEach { add(it.jsonObject["p_id"]!!.jsonPrimitive.content) }
+                }
+                if (batchIds.any { it in reject }) throw SupabaseException(400, "rejected in batch")
+            } else {
+                val id = body["p_id"]?.jsonPrimitive?.content
+                if (id in reject) throw SupabaseException(400, "rejected")
+            }
             calls += function to body
         }
         fun functions() = calls.map { it.first }
         fun ids(function: String) = calls.filter { it.first == function }.map { it.second["p_id"]!!.jsonPrimitive.content }
+        fun batch() = calls.single { it.first == UploadSync.SYNC_BATCH }.second
     }
 
     private val on = ConsentState(shareLogs = true, changedAt = 1)
@@ -88,22 +101,26 @@ class UploadSyncTest {
         dao.insertIdentification(ident("i2", at = 2))
         val server = FakeServer()
         var checks = 0
-        // On for the start check and the first row, then the fisher turns sharing off.
-        UploadSync.run(store, device, server, consent = { if (checks++ < 2) on else off })
-        assertEquals(listOf("i1"), server.ids(UploadSync.UPSERT_IDENTIFICATION))
+        // On for the initial deleteRequested check, then the fisher turns sharing off before the batch sends.
+        UploadSync.run(store, device, server, consent = { if (checks++ < 1) on else off })
+        assertTrue(server.calls.isEmpty())
+        assertFalse(dao.identification("i1")!!.uploaded)
         assertFalse(dao.identification("i2")!!.uploaded)
     }
 
     // ---- Uploading and sync state ----
 
-    @Test fun uploadsIdentificationsBeforeCatchesAndMarksThem() = runBlocking {
+    @Test fun uploadsIdentificationsAndCatchesInOneAtomicBatch() = runBlocking {
         dao.insertCatch(catch("c1", identificationId = "i1"))
         dao.insertIdentification(ident("i1"))
         val server = FakeServer()
         val out = run(server, now = 7777)
-        assertEquals(listOf(UploadSync.UPSERT_IDENTIFICATION, UploadSync.UPSERT_CATCH), server.functions())
+        assertEquals(listOf(UploadSync.SYNC_BATCH), server.functions())
+        val batch = server.batch()
+        assertEquals(device, batch["p_device_id"]!!.jsonPrimitive.content)
+        assertEquals(listOf("i1"), batch["p_identifications"]!!.jsonArray.map { it.jsonObject["p_id"]!!.jsonPrimitive.content })
+        assertEquals(listOf("c1"), batch["p_catch_logs"]!!.jsonArray.map { it.jsonObject["p_id"]!!.jsonPrimitive.content })
         assertEquals(2, out.sent)
-        assertEquals(device, server.calls[0].second["p_device_id"]!!.jsonPrimitive.content)
         assertTrue(dao.identification("i1")!!.uploaded)
         assertEquals(7777L, dao.identification("i1")!!.uploadedAt)
         assertEquals(7777L, dao.catchById("c1")!!.uploadedAt)
@@ -134,7 +151,7 @@ class UploadSyncTest {
         dao.insertCatch(catch("c1", identificationId = "i1"))
         val server = FakeServer()
         run(server)
-        assertEquals(listOf("c1"), server.ids(UploadSync.UPSERT_CATCH))
+        assertEquals(listOf("c1"), server.batch()["p_catch_logs"]!!.jsonArray.map { it.jsonObject["p_id"]!!.jsonPrimitive.content })
     }
 
     @Test fun offlineKeepsEverythingPendingAndThrows() = runBlocking {
@@ -151,8 +168,9 @@ class UploadSyncTest {
         assertFalse(dao.catchById("c1")!!.uploaded)
         val server = FakeServer()
         run(server)
-        assertEquals(listOf("c1"), server.ids(UploadSync.UPSERT_CATCH))
-        assertEquals("9", server.calls[0].second["p_quantity"]!!.jsonPrimitive.content)
+        val sentCatch = server.batch()["p_catch_logs"]!!.jsonArray.single().jsonObject
+        assertEquals("c1", sentCatch["p_id"]!!.jsonPrimitive.content)
+        assertEquals("9", sentCatch["p_quantity"]!!.jsonPrimitive.content)
     }
 
     @Test fun locationArrivingLaterIsSentAgain() = runBlocking {
@@ -183,7 +201,7 @@ class UploadSyncTest {
 
         val server = FakeServer()
         val out = run(server)
-        assertEquals(listOf("c1"), server.ids(UploadSync.DELETE_CATCH))
+        assertEquals(listOf("c1"), server.batch()["p_delete_catches"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertEquals(1, out.deleted)
         assertTrue(dao.pendingDeletes().isEmpty())
     }
@@ -208,7 +226,7 @@ class UploadSyncTest {
 
         val server = FakeServer()
         val out = run(server)
-        assertEquals(listOf("i1"), server.ids(UploadSync.DELETE_IDENTIFICATION))
+        assertEquals(listOf("i1"), server.batch()["p_delete_identifications"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertEquals(1, out.deleted)
         assertTrue(dao.pendingDeletes().isEmpty())
     }
@@ -243,7 +261,9 @@ class UploadSyncTest {
 
         val again = FakeServer()
         run(again)
-        assertEquals(listOf(UploadSync.UPSERT_IDENTIFICATION, UploadSync.UPSERT_CATCH), again.functions())
+        assertEquals(listOf(UploadSync.SYNC_BATCH), again.functions())
+        assertEquals(1, again.batch()["p_identifications"]!!.jsonArray.size)
+        assertEquals(1, again.batch()["p_catch_logs"]!!.jsonArray.size)
     }
 
     @Test fun failedDeleteAllKeepsSyncState() = runBlocking {

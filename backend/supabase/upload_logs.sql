@@ -29,6 +29,39 @@ drop policy if exists add_ident on identifications;
 drop policy if exists add_catch on catch_logs;
 revoke all on identifications, catch_logs from anon;
 
+-- 1b. Enforce foreign keys on catch_logs -> zones and catch_logs -> identifications.
+--     Clean up any orphaned references from earlier uploads before adding the constraints.
+update catch_logs c
+set zone_id = null
+where zone_id is not null
+  and not exists (select 1 from zones z where z.id = c.zone_id);
+
+update catch_logs c
+set identification_id = null
+where identification_id is not null
+  and not exists (select 1 from identifications i where i.id = c.identification_id);
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.catch_logs'::regclass and conname = 'catch_logs_zone_id_fkey'
+  ) then
+    alter table public.catch_logs
+      add constraint catch_logs_zone_id_fkey
+      foreign key (zone_id) references public.zones(id) on delete set null;
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.catch_logs'::regclass and conname = 'catch_logs_identification_id_fkey'
+  ) then
+    alter table public.catch_logs
+      add constraint catch_logs_identification_id_fkey
+      foreign key (identification_id) references public.identifications(id) on delete set null;
+  end if;
+end $$;
+
 -- 2. The install id must look like what the app makes (java.util.UUID.toString(): lowercase, with dashes).
 create or replace function public.valid_device_id(p_device_id text) returns boolean
   language sql immutable set search_path = public
@@ -115,7 +148,9 @@ create function public.upsert_catch_log(
 ) returns void
   language plpgsql security definer set search_path = public
 as $$
-declare n int;
+declare
+  n int;
+  v_zone_id uuid;
 begin
   if p_id is null then raise exception 'Missing id.'; end if;
   if not valid_device_id(p_device_id) then raise exception 'Invalid device id.'; end if;
@@ -129,10 +164,15 @@ begin
   if p_caught_at > now() + interval '1 day' then raise exception 'Date is in the future.'; end if;
   perform check_log_place_time(p_latitude, p_longitude, p_caught_at);
 
+  -- A bundled offline zone may not exist in this project; resolve to NULL so the FK holds without failing the upload.
+  if p_zone_id is not null then
+    select id into v_zone_id from zones where id = p_zone_id;
+  end if;
+
   insert into catch_logs (id, device_id, species_id, quantity, weight_kg, gear, notes,
                           latitude, longitude, zone_id, identification_id, caught_at)
   values (p_id, p_device_id, p_species_id, p_quantity, p_weight_kg, p_gear, coalesce(p_notes, ''),
-          p_latitude, p_longitude, p_zone_id, p_identification_id, p_caught_at)
+          p_latitude, p_longitude, v_zone_id, p_identification_id, p_caught_at)
   on conflict (id) do update set
     species_id = excluded.species_id, quantity = excluded.quantity, weight_kg = excluded.weight_kg,
     gear = excluded.gear, notes = excluded.notes, latitude = excluded.latitude, longitude = excluded.longitude,
@@ -172,6 +212,87 @@ begin
   return a + b;
 end $$;
 
+-- 5b. sync_my_logs(): atomic multi-table transaction across catch_logs and identifications.
+--     Processes pending deletes, identification upserts, and catch_log upserts in a single PostgreSQL transaction.
+drop function if exists public.sync_my_logs(text, uuid[], uuid[], jsonb, jsonb);
+create function public.sync_my_logs(
+  p_device_id              text,
+  p_delete_catches         uuid[] default '{}',
+  p_delete_identifications uuid[] default '{}',
+  p_identifications        jsonb  default '[]'::jsonb,
+  p_catch_logs             jsonb  default '[]'::jsonb
+) returns jsonb
+  language plpgsql security definer set search_path = public
+as $$
+declare
+  item          jsonb;
+  del_catches   int := 0;
+  del_idents    int := 0;
+  up_idents     int := 0;
+  up_catches    int := 0;
+begin
+  if not valid_device_id(p_device_id) then raise exception 'Invalid device id.'; end if;
+  if p_identifications is null or jsonb_typeof(p_identifications) <> 'array' then
+    raise exception 'p_identifications must be a JSON array.';
+  end if;
+  if p_catch_logs is null or jsonb_typeof(p_catch_logs) <> 'array' then
+    raise exception 'p_catch_logs must be a JSON array.';
+  end if;
+
+  if coalesce(array_length(p_delete_catches, 1), 0) > 0 then
+    delete from catch_logs
+    where device_id = p_device_id and id = any(p_delete_catches);
+    get diagnostics del_catches = row_count;
+  end if;
+
+  if coalesce(array_length(p_delete_identifications, 1), 0) > 0 then
+    delete from identifications
+    where device_id = p_device_id and id = any(p_delete_identifications);
+    get diagnostics del_idents = row_count;
+  end if;
+
+  for item in select value from jsonb_array_elements(p_identifications) loop
+    perform public.upsert_identification(
+      (item->>'p_id')::uuid,
+      p_device_id,
+      nullif(item->>'p_species_id', '')::int,
+      item->>'p_label',
+      (item->>'p_confidence')::real,
+      item->'p_top3',
+      (item->>'p_confident')::boolean,
+      nullif(item->>'p_latitude', '')::double precision,
+      nullif(item->>'p_longitude', '')::double precision,
+      item->>'p_model_version',
+      (item->>'p_created_at')::timestamptz
+    );
+    up_idents := up_idents + 1;
+  end loop;
+
+  for item in select value from jsonb_array_elements(p_catch_logs) loop
+    perform public.upsert_catch_log(
+      (item->>'p_id')::uuid,
+      p_device_id,
+      nullif(item->>'p_species_id', '')::int,
+      (item->>'p_quantity')::int,
+      nullif(item->>'p_weight_kg', '')::real,
+      nullif(item->>'p_gear', ''),
+      item->>'p_notes',
+      nullif(item->>'p_latitude', '')::double precision,
+      nullif(item->>'p_longitude', '')::double precision,
+      nullif(item->>'p_zone_id', '')::uuid,
+      nullif(item->>'p_identification_id', '')::uuid,
+      (item->>'p_caught_at')::timestamptz
+    );
+    up_catches := up_catches + 1;
+  end loop;
+
+  return jsonb_build_object(
+    'deleted', del_catches + del_idents,
+    'identifications', up_idents,
+    'catches', up_catches
+  );
+end $$;
+
 -- 6. Only the app key may call them (Supabase gives new functions to everyone by default, so revoke first).
 revoke all on function public.valid_device_id(text) from public, anon, authenticated;
 revoke all on function public.check_log_place_time(double precision, double precision, timestamptz) from public, anon, authenticated;
@@ -182,6 +303,7 @@ revoke all on function public.upsert_catch_log(uuid, text, int, int, real, text,
 revoke all on function public.delete_my_identification(uuid, text) from public, anon, authenticated;
 revoke all on function public.delete_my_catch_log(uuid, text) from public, anon, authenticated;
 revoke all on function public.delete_my_logs(text) from public, anon, authenticated;
+revoke all on function public.sync_my_logs(text, uuid[], uuid[], jsonb, jsonb) from public, anon, authenticated;
 
 grant execute on function public.upsert_identification(uuid, text, int, text, real, jsonb, boolean,
   double precision, double precision, text, timestamptz) to anon;
@@ -190,6 +312,7 @@ grant execute on function public.upsert_catch_log(uuid, text, int, int, real, te
 grant execute on function public.delete_my_identification(uuid, text) to anon;
 grant execute on function public.delete_my_catch_log(uuid, text) to anon;
 grant execute on function public.delete_my_logs(text) to anon;
+grant execute on function public.sync_my_logs(text, uuid[], uuid[], jsonb, jsonb) to anon;
 
 -- Tell the REST API about the new functions right away.
 notify pgrst, 'reload schema';

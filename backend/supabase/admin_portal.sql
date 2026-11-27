@@ -176,6 +176,60 @@ revoke all on function public.admin_upsert_zone(uuid, text, text, text, text, js
 grant execute on function public.admin_upsert_zone(uuid, text, text, text, text, jsonb, date, date, text, boolean) to authenticated;
 
 -- ============================================================================================
+-- Step 8f: in-portal admin account creation (only existing admins can add/remove admins)
+-- ============================================================================================
+
+drop function if exists public.admin_add_admin(text, uuid);
+create function public.admin_add_admin(
+  p_email   text,
+  p_user_id uuid default null
+) returns void
+  language plpgsql security definer set search_path = public
+as $$
+declare
+  v_email   text := lower(trim(coalesce(p_email, '')));
+  v_user_id uuid := p_user_id;
+begin
+  if not is_admin() then
+    raise exception 'Only admins can add another admin.' using errcode = '42501';
+  end if;
+  if v_email = '' or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
+    raise exception 'Enter a valid email address.';
+  end if;
+
+  if v_user_id is null then
+    select id into v_user_id from auth.users where lower(email) = v_email limit 1;
+  end if;
+  if v_user_id is null then
+    raise exception 'No auth user found for %.', v_email;
+  end if;
+
+  insert into public.admins (user_id, email, role)
+  values (v_user_id, v_email, 'admin')
+  on conflict (user_id) do update set email = excluded.email;
+end $$;
+
+drop function if exists public.admin_remove_admin(uuid);
+create function public.admin_remove_admin(p_user_id uuid) returns void
+  language plpgsql security definer set search_path = public
+as $$
+begin
+  if not is_admin() then
+    raise exception 'Only admins can remove an admin.' using errcode = '42501';
+  end if;
+  if p_user_id is null then raise exception 'Missing user id.'; end if;
+  if p_user_id = auth.uid() then
+    raise exception 'You cannot remove your own admin account.';
+  end if;
+  delete from public.admins where user_id = p_user_id;
+end $$;
+
+revoke all on function public.admin_add_admin(text, uuid) from public, anon;
+grant execute on function public.admin_add_admin(text, uuid) to authenticated;
+revoke all on function public.admin_remove_admin(uuid) from public, anon;
+grant execute on function public.admin_remove_admin(uuid) to authenticated;
+
+-- ============================================================================================
 -- Step 8c: advisories page
 -- ============================================================================================
 
