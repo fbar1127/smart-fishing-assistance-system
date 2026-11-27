@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { explainError, PASSWORD_HINT, supabase, validatePassword } from '../supabase'
 import AuthShell, { PasswordField } from './AuthShell'
+import PasswordChecklist from './PasswordChecklist'
 
 /** Shown only while the user holds the recovery session from the email link (App decides). */
 export default function ResetPassword({ onDone }: { onDone: (changed: boolean) => void }) {
@@ -26,6 +27,7 @@ export default function ResetPassword({ onDone }: { onDone: (changed: boolean) =
       <form onSubmit={submit}>
         <PasswordField label="New password" value={password} onChange={setPassword} autoComplete="new-password" minLength={8} />
         <PasswordField label="Confirm new password" value={confirm} onChange={setConfirm} autoComplete="new-password" minLength={8} />
+        <PasswordChecklist password={password} confirm={confirm} />
         {error && <div className="msg error" role="alert">{error}</div>}
         <button type="submit" className="block" disabled={busy}>{busy ? 'Saving…' : 'Save new password'}</button>
       </form>

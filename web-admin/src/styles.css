@@ -93,6 +93,12 @@ button.block { width: 100%; padding: 11px 18px; }
 .msg.warn { background: var(--warn-bg); color: var(--warn); }
 .card.msg { border-left: 4px solid; }
 
+.pw-rules { list-style: none; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #F8FBFD; display: grid; gap: 4px; }
+.pw-rule { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--muted); }
+.pw-rule .pw-icon { width: 14px; text-align: center; font-weight: 700; }
+.pw-rule.met { color: var(--success); font-weight: 600; }
+.pw-rule.unmet { color: var(--error); }
+
 /* Login, forgot and reset password: white card on light blue, waves along the bottom */
 .auth {
   position: relative; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start;

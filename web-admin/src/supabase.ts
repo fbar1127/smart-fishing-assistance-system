@@ -26,13 +26,26 @@ export function explainError(error: { message: string; code?: string }): string 
 
 export const PASSWORD_HINT = 'At least 8 characters with uppercase, lowercase, number, and special character.'
 
+export interface PasswordRule {
+  id: string
+  label: string
+  met: boolean
+  error: string
+}
+
+/** Single source of truth for live password checklist and submit validation. */
+export function passwordRules(password: string, confirm: string): PasswordRule[] {
+  return [
+    { id: 'len', label: 'At least 8 characters', met: password.length >= 8, error: 'Password must be at least 8 characters.' },
+    { id: 'upper', label: 'One uppercase letter (A–Z)', met: /[A-Z]/.test(password), error: 'Password must include at least one uppercase letter.' },
+    { id: 'lower', label: 'One lowercase letter (a–z)', met: /[a-z]/.test(password), error: 'Password must include at least one lowercase letter.' },
+    { id: 'num', label: 'One number (0–9)', met: /[0-9]/.test(password), error: 'Password must include at least one number.' },
+    { id: 'special', label: 'One special character (!@#$…)', met: /[^A-Za-z0-9]/.test(password), error: 'Password must include at least one special character.' },
+    { id: 'match', label: 'Passwords match', met: password.length > 0 && password === confirm, error: 'The two passwords do not match.' },
+  ]
+}
+
 /** Validates password strength and confirmation match; returns an error message or null if valid. */
 export function validatePassword(password: string, confirm: string): string | null {
-  if (password.length < 8) return 'Password must be at least 8 characters.'
-  if (!/[A-Z]/.test(password)) return 'Password must include at least one uppercase letter.'
-  if (!/[a-z]/.test(password)) return 'Password must include at least one lowercase letter.'
-  if (!/[0-9]/.test(password)) return 'Password must include at least one number.'
-  if (!/[^A-Za-z0-9]/.test(password)) return 'Password must include at least one special character.'
-  if (password !== confirm) return 'The two passwords do not match.'
-  return null
+  return passwordRules(password, confirm).find((r) => !r.met)?.error ?? null
 }
