@@ -102,7 +102,7 @@ export default function Dashboard() {
             {species.map((s) => <option key={s.id} value={s.id}>{s.common_name}</option>)}
           </select>
         </label>
-        <span className="muted small">{loading ? 'Loading…' : 'Only logs that fishers chose to share.'}</span>
+        {loading && <span className="muted small">Loading…</span>}
       </div>
 
       {error && <div className="msg error">{error}</div>}
