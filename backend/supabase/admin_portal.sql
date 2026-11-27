@@ -176,8 +176,24 @@ revoke all on function public.admin_upsert_zone(uuid, text, text, text, text, js
 grant execute on function public.admin_upsert_zone(uuid, text, text, text, text, jsonb, date, date, text, boolean) to authenticated;
 
 -- ============================================================================================
--- Step 8f: in-portal admin account creation (only existing admins can add/remove admins)
+-- Step 8f: in-portal admin account creation (only existing admins can add; only owner can remove)
 -- ============================================================================================
+
+-- Promote the earliest admin to 'owner' if no owner exists yet (changeable anytime in Supabase).
+update public.admins
+set role = 'owner'
+where user_id = (
+  select user_id from public.admins order by created_at asc limit 1
+)
+and not exists (select 1 from public.admins where role = 'owner');
+
+create or replace function public.is_owner() returns boolean
+  language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.admins where user_id = auth.uid() and role = 'owner');
+$$;
+revoke all on function public.is_owner() from public;
+grant execute on function public.is_owner() to authenticated;
 
 drop function if exists public.admin_add_admin(text, uuid);
 create function public.admin_add_admin(
@@ -213,13 +229,18 @@ drop function if exists public.admin_remove_admin(uuid);
 create function public.admin_remove_admin(p_user_id uuid) returns void
   language plpgsql security definer set search_path = public
 as $$
+declare target_role text;
 begin
-  if not is_admin() then
-    raise exception 'Only admins can remove an admin.' using errcode = '42501';
+  if not is_owner() then
+    raise exception 'Only the portal owner can remove an admin.' using errcode = '42501';
   end if;
   if p_user_id is null then raise exception 'Missing user id.'; end if;
   if p_user_id = auth.uid() then
-    raise exception 'You cannot remove your own admin account.';
+    raise exception 'You cannot remove your own account.';
+  end if;
+  select role into target_role from public.admins where user_id = p_user_id;
+  if target_role = 'owner' then
+    raise exception 'Owner accounts cannot be removed from the portal.' using errcode = '42501';
   end if;
   delete from public.admins where user_id = p_user_id;
 end $$;

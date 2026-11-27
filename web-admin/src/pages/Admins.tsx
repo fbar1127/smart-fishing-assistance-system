@@ -22,6 +22,13 @@ export default function Admins({ currentUserId, currentUserEmail }: { currentUse
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
+  const [removing, setRemoving] = useState<AdminRow | null>(null)
+  const [removePassword, setRemovePassword] = useState('')
+  const [removeBusy, setRemoveBusy] = useState(false)
+  const [removeError, setRemoveError] = useState('')
+
+  const amOwner = rows.some((r) => r.user_id === currentUserId && r.role === 'owner')
+
   async function load() {
     setLoading(true)
     setLoadError('')
@@ -93,13 +100,31 @@ export default function Admins({ currentUserId, currentUserEmail }: { currentUse
     await load()
   }
 
-  async function removeAdmin(row: AdminRow) {
-    setError('')
+  async function confirmRemove(e: FormEvent) {
+    e.preventDefault()
+    if (!removing) return
+    setRemoveError('')
     setNotice('')
-    if (!window.confirm(`Remove admin access for ${row.email || row.user_id}?`)) return
-    const { error } = await supabase.rpc('admin_remove_admin', { p_user_id: row.user_id })
-    if (error) return setError(explainError(error))
-    setNotice(`Removed admin access for ${row.email || row.user_id}.`)
+    if (!removePassword) return setRemoveError('Enter your current password to authorize removal.')
+
+    setRemoveBusy(true)
+    const isolated = createIsolatedAuthClient()
+    const { error: reauthError } = await isolated.auth.signInWithPassword({
+      email: currentUserEmail,
+      password: removePassword,
+    })
+    if (reauthError) {
+      setRemoveBusy(false)
+      return setRemoveError('Your current password is incorrect.')
+    }
+
+    const { error } = await supabase.rpc('admin_remove_admin', { p_user_id: removing.user_id })
+    setRemoveBusy(false)
+    if (error) return setRemoveError(explainError(error))
+    const label = removing.email || removing.user_id
+    setRemoving(null)
+    setRemovePassword('')
+    setNotice(`Removed admin access for ${label}.`)
     await load()
   }
 
@@ -158,13 +183,25 @@ export default function Admins({ currentUserId, currentUserEmail }: { currentUse
                   {rows.map((r) => (
                     <tr key={r.user_id} className="static">
                       <td>{r.email || <span className="muted">{r.user_id}</span>}</td>
-                      <td>{r.role}</td>
+                      <td>
+                        <span className={`tag ${r.role === 'owner' ? 'blue' : 'grey'}`}>{r.role}</span>
+                      </td>
                       <td className="small muted">{new Date(r.created_at).toLocaleDateString()}</td>
                       <td style={{ textAlign: 'right' }}>
                         {r.user_id === currentUserId ? (
                           <span className="small muted">You</span>
+                        ) : r.role === 'owner' ? (
+                          <span className="small muted">Protected</span>
+                        ) : amOwner ? (
+                          <button
+                            type="button"
+                            className="secondary small"
+                            onClick={() => { setRemoving(r); setRemovePassword(''); setRemoveError('') }}
+                          >
+                            Remove
+                          </button>
                         ) : (
-                          <button type="button" className="secondary small" onClick={() => removeAdmin(r)}>Remove</button>
+                          <span className="small muted">—</span>
                         )}
                       </td>
                     </tr>
@@ -172,6 +209,32 @@ export default function Admins({ currentUserId, currentUserEmail }: { currentUse
                 </tbody>
               </table>
             </div>
+          )}
+
+          {removing && (
+            <form onSubmit={confirmRemove} style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+              <p className="small" style={{ marginBottom: '0.5rem' }}>
+                Confirm removal of <b>{removing.email || removing.user_id}</b> by entering your current password:
+              </p>
+              <label>
+                <span>Your current password</span>
+                <input
+                  type="password"
+                  required
+                  value={removePassword}
+                  onChange={(e) => setRemovePassword(e.target.value)}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                />
+              </label>
+              {removeError && <div className="msg error" role="alert">{removeError}</div>}
+              <div className="actions">
+                <button type="submit" className="danger" disabled={removeBusy}>{removeBusy ? 'Removing…' : 'Confirm Remove'}</button>
+                <button type="button" className="secondary" disabled={removeBusy} onClick={() => { setRemoving(null); setRemovePassword(''); setRemoveError('') }}>
+                  Cancel
+                </button>
+              </div>
+            </form>
           )}
         </section>
       </div>
