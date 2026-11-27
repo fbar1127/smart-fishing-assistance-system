@@ -23,3 +23,16 @@ export function explainError(error: { message: string; code?: string }): string 
   if (error.code === '23514') return `A value is not allowed by the database (check constraint). (${error.message})`
   return error.message
 }
+
+export const PASSWORD_HINT = 'At least 8 characters with uppercase, lowercase, number, and special character.'
+
+/** Validates password strength and confirmation match; returns an error message or null if valid. */
+export function validatePassword(password: string, confirm: string): string | null {
+  if (password.length < 8) return 'Password must be at least 8 characters.'
+  if (!/[A-Z]/.test(password)) return 'Password must include at least one uppercase letter.'
+  if (!/[a-z]/.test(password)) return 'Password must include at least one lowercase letter.'
+  if (!/[0-9]/.test(password)) return 'Password must include at least one number.'
+  if (!/[^A-Za-z0-9]/.test(password)) return 'Password must include at least one special character.'
+  if (password !== confirm) return 'The two passwords do not match.'
+  return null
+}

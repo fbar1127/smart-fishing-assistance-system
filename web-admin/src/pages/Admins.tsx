@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { createIsolatedAuthClient, explainError, supabase } from '../supabase'
+import { createIsolatedAuthClient, explainError, PASSWORD_HINT, supabase, validatePassword } from '../supabase'
 
 interface AdminRow {
   user_id: string
@@ -7,8 +7,6 @@ interface AdminRow {
   role: string
   created_at: string
 }
-
-const MIN_PASSWORD = 8
 
 export default function Admins({ currentUserId }: { currentUserId: string }) {
   const [rows, setRows] = useState<AdminRow[]>([])
@@ -42,8 +40,8 @@ export default function Admins({ currentUserId }: { currentUserId: string }) {
     setNotice('')
     const cleanEmail = email.trim().toLowerCase()
     if (!cleanEmail) return setError('Enter an email address.')
-    if (password.length < MIN_PASSWORD) return setError(`Use at least ${MIN_PASSWORD} characters for the password.`)
-    if (password !== confirm) return setError('The two passwords do not match.')
+    const pwError = validatePassword(password, confirm)
+    if (pwError) return setError(pwError)
 
     setBusy(true)
     const isolated = createIsolatedAuthClient()
@@ -110,12 +108,13 @@ export default function Admins({ currentUserId }: { currentUserId: string }) {
               <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="new-admin@example.com" autoComplete="off" />
             </label>
             <label>
-              <span>Password (min {MIN_PASSWORD} chars)</span>
-              <input type="password" required minLength={MIN_PASSWORD} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+              <span>Password</span>
+              <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+              <small className="muted">{PASSWORD_HINT}</small>
             </label>
             <label>
               <span>Confirm password</span>
-              <input type="password" required minLength={MIN_PASSWORD} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+              <input type="password" required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
             </label>
             {error && <div className="msg error" role="alert">{error}</div>}
             {notice && <div className="msg success" role="status">{notice}</div>}
