@@ -152,7 +152,7 @@ export default function App() {
         </div>
       </aside>
       <main className="content">
-        {page === 'species' ? <Species /> : page === 'zones' ? <Zones /> : page === 'advisories' ? <Advisories /> : page === 'admins' ? <Admins currentUserId={session.user.id} /> : <Suspense fallback={<div className="muted">Loading…</div>}>{page === 'hotspots' ? <Hotspots /> : <Dashboard />}</Suspense>}
+        {page === 'species' ? <Species /> : page === 'zones' ? <Zones /> : page === 'advisories' ? <Advisories /> : page === 'admins' ? <Admins currentUserId={session.user.id} currentUserEmail={session.user.email ?? ''} /> : <Suspense fallback={<div className="muted">Loading…</div>}>{page === 'hotspots' ? <Hotspots /> : <Dashboard />}</Suspense>}
       </main>
     </div>
   )

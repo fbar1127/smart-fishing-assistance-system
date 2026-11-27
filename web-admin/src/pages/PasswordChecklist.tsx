@@ -20,15 +20,29 @@ export default function PasswordChecklist({ password }: { password: string }) {
 }
 
 export function ConfirmMatch({ password, confirm }: { password: string; confirm: string }) {
+  return <MatchIndicator value={password} confirm={confirm} itemName="Passwords" />
+}
+
+export function EmailMatch({ email, confirmEmail }: { email: string; confirmEmail: string }) {
+  return (
+    <MatchIndicator
+      value={email.trim().toLowerCase()}
+      confirm={confirmEmail.trim().toLowerCase()}
+      itemName="Emails"
+    />
+  )
+}
+
+function MatchIndicator({ value, confirm, itemName }: { value: string; confirm: string; itemName: string }) {
   const started = confirm.length > 0
-  const matched = password.length > 0 && password === confirm
+  const matched = value.length > 0 && value === confirm
   const state = matched ? 'met' : started ? 'unmet' : 'idle'
 
   return (
     <div className="pw-rules" role="status" aria-live="polite">
       <div className={`pw-rule ${state}`}>
         <span className="pw-icon" aria-hidden="true">{matched ? '✓' : '✕'}</span>
-        <span>{matched ? 'Passwords match' : started ? 'Passwords do not match' : 'Passwords must match'}</span>
+        <span>{matched ? `${itemName} match` : started ? `${itemName} do not match` : `${itemName} must match`}</span>
       </div>
     </div>
   )

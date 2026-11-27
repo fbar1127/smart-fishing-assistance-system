@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createIsolatedAuthClient, explainError, supabase, validatePassword } from '../supabase'
-import PasswordChecklist, { ConfirmMatch } from './PasswordChecklist'
+import PasswordChecklist, { ConfirmMatch, EmailMatch } from './PasswordChecklist'
 
 interface AdminRow {
   user_id: string
@@ -9,14 +9,16 @@ interface AdminRow {
   created_at: string
 }
 
-export default function Admins({ currentUserId }: { currentUserId: string }) {
+export default function Admins({ currentUserId, currentUserEmail }: { currentUserId: string; currentUserEmail: string }) {
   const [rows, setRows] = useState<AdminRow[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
 
   const [email, setEmail] = useState('')
+  const [confirmEmail, setConfirmEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -41,11 +43,23 @@ export default function Admins({ currentUserId }: { currentUserId: string }) {
     setNotice('')
     const cleanEmail = email.trim().toLowerCase()
     if (!cleanEmail) return setError('Enter an email address.')
+    if (cleanEmail !== confirmEmail.trim().toLowerCase()) return setError('The two email addresses do not match.')
     const pwError = validatePassword(password, confirm)
     if (pwError) return setError(pwError)
+    if (!currentPassword) return setError('Enter your current admin password to authorize this action.')
+    if (!window.confirm(`Grant admin access to ${cleanEmail}?\n\nMake sure this email address is spelled correctly.`)) return
 
     setBusy(true)
     const isolated = createIsolatedAuthClient()
+    const { error: reauthError } = await isolated.auth.signInWithPassword({
+      email: currentUserEmail,
+      password: currentPassword,
+    })
+    if (reauthError) {
+      setBusy(false)
+      return setError('Your current admin password is incorrect.')
+    }
+
     const { data: signUpData, error: signUpError } = await isolated.auth.signUp({
       email: cleanEmail,
       password,
@@ -69,8 +83,10 @@ export default function Admins({ currentUserId }: { currentUserId: string }) {
     if (rpcError) return setError(explainError(rpcError))
 
     setEmail('')
+    setConfirmEmail('')
     setPassword('')
     setConfirm('')
+    setCurrentPassword('')
     const needsConfirm = signUpData.user && !signUpData.session
     setNotice(
       needsConfirm
@@ -109,6 +125,11 @@ export default function Admins({ currentUserId }: { currentUserId: string }) {
               <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="new-admin@example.com" autoComplete="off" />
             </label>
             <label>
+              <span>Confirm email</span>
+              <input type="email" required value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} placeholder="Re-enter email address" autoComplete="off" />
+            </label>
+            <EmailMatch email={email} confirmEmail={confirmEmail} />
+            <label>
               <span>Password</span>
               <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
             </label>
@@ -118,6 +139,10 @@ export default function Admins({ currentUserId }: { currentUserId: string }) {
               <input type="password" required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
             </label>
             <ConfirmMatch password={password} confirm={confirm} />
+            <label>
+              <span>Your current admin password</span>
+              <input type="password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Verify your password to authorize" autoComplete="current-password" />
+            </label>
             {error && <div className="msg error" role="alert">{error}</div>}
             {notice && <div className="msg success" role="status">{notice}</div>}
             <button type="submit" className="block" disabled={busy}>{busy ? 'Creating…' : 'Create Admin Account'}</button>
