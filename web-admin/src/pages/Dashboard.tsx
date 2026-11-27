@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { explainError, supabase } from '../supabase'
 import { palette } from '../theme'
@@ -28,9 +28,6 @@ type DashboardData = {
 type SpeciesOption = { id: number; common_name: string }
 type ZoneRow = MapZone & { authority: string }
 
-// TEST zones (bundled test areas such as the Cebu one): name or authority starts with "TEST". Same rule as dashboard.sql.
-const isTest = (z: { name: string; authority: string }) => /^\s*test/i.test(z.name) || /^\s*test/i.test(z.authority)
-
 // Dates as yyyy-mm-dd in the admin's own time zone (the database counts days in Philippine time).
 function isoDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -51,7 +48,6 @@ export default function Dashboard() {
   const [from, setFrom] = useState(daysAgo(29))
   const [to, setTo] = useState(daysAgo(0))
   const [speciesId, setSpeciesId] = useState('')
-  const [hideTest, setHideTest] = useState(true)
 
   const [species, setSpecies] = useState<SpeciesOption[]>([])
   const [zones, setZones] = useState<ZoneRow[]>([])
@@ -82,7 +78,7 @@ export default function Dashboard() {
         p_from: from,
         p_to: to,
         p_species_id: speciesId === '' ? null : Number(speciesId),
-        p_hide_test: hideTest,
+        p_hide_test: false,
       })
       .then(({ data, error }) => {
         if (!current) return
@@ -92,9 +88,7 @@ export default function Dashboard() {
         setData(data as DashboardData)
       })
     return () => { current = false }
-  }, [from, to, speciesId, hideTest])
-
-  const mapZones = useMemo(() => zones.filter((z) => !hideTest || !isTest(z)), [zones, hideTest])
+  }, [from, to, speciesId])
 
   return (
     <>
@@ -108,7 +102,6 @@ export default function Dashboard() {
             {species.map((s) => <option key={s.id} value={s.id}>{s.common_name}</option>)}
           </select>
         </label>
-        <label className="check"><input type="checkbox" checked={hideTest} onChange={(e) => setHideTest(e.target.checked)} /> Hide TEST data</label>
         <span className="muted small">{loading ? 'Loading…' : 'Only logs that fishers chose to share.'}</span>
       </div>
 
@@ -163,7 +156,7 @@ export default function Dashboard() {
 
           <section className="card map-card dash-map-card">
             <h2>Where catches are logged</h2>
-            <DashboardMap zones={mapZones} cells={data.grid} />
+            <DashboardMap zones={zones} cells={data.grid} />
             <p className="muted small privacy-note">
               Areas with too few catches are hidden to protect fishers' privacy (an area of about 1 km is shown only
               with at least 3 catches from at least 2 different phones).
