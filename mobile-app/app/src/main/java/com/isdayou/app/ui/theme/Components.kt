@@ -113,7 +113,7 @@ fun Badge(
 /** A small heading inside a card, e.g. "Other possible species". */
 @Composable
 fun SectionLabel(text: String, color: Color = MaterialTheme.colorScheme.primary) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = color)
+    Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = color)
 }
 
 /**

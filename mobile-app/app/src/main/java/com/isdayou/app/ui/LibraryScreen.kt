@@ -45,7 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.isdayou.app.data.Species
@@ -216,7 +220,15 @@ private fun SpeciesDetails(s: Species, advisories: List<Advisory>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (s.localNames.isNotEmpty()) {
-                Text("Local names: ${s.localNames.joinToString()}", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) {
+                            append("Local names: ")
+                        }
+                        append(s.localNames.joinToString())
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
         ConservationCard(s)   // nothing for not_set species
