@@ -23,16 +23,6 @@ export function ConfirmMatch({ password, confirm }: { password: string; confirm:
   return <MatchIndicator value={password} confirm={confirm} itemName="Passwords" />
 }
 
-export function EmailMatch({ email, confirmEmail }: { email: string; confirmEmail: string }) {
-  return (
-    <MatchIndicator
-      value={email.trim().toLowerCase()}
-      confirm={confirmEmail.trim().toLowerCase()}
-      itemName="Emails"
-    />
-  )
-}
-
 function MatchIndicator({ value, confirm, itemName }: { value: string; confirm: string; itemName: string }) {
   const started = confirm.length > 0
   const matched = value.length > 0 && value === confirm

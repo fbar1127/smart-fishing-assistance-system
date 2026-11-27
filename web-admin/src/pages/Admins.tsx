@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createIsolatedAuthClient, explainError, supabase, validatePassword } from '../supabase'
-import PasswordChecklist, { ConfirmMatch, EmailMatch } from './PasswordChecklist'
+import PasswordChecklist, { ConfirmMatch } from './PasswordChecklist'
 
 interface AdminRow {
   user_id: string
@@ -15,7 +15,6 @@ export default function Admins({ currentUserId, currentUserEmail }: { currentUse
   const [loadError, setLoadError] = useState('')
 
   const [email, setEmail] = useState('')
-  const [confirmEmail, setConfirmEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [currentPassword, setCurrentPassword] = useState('')
@@ -43,7 +42,6 @@ export default function Admins({ currentUserId, currentUserEmail }: { currentUse
     setNotice('')
     const cleanEmail = email.trim().toLowerCase()
     if (!cleanEmail) return setError('Enter an email address.')
-    if (cleanEmail !== confirmEmail.trim().toLowerCase()) return setError('The two email addresses do not match.')
     const pwError = validatePassword(password, confirm)
     if (pwError) return setError(pwError)
     if (!currentPassword) return setError('Enter your current admin password to authorize this action.')
@@ -83,7 +81,6 @@ export default function Admins({ currentUserId, currentUserEmail }: { currentUse
     if (rpcError) return setError(explainError(rpcError))
 
     setEmail('')
-    setConfirmEmail('')
     setPassword('')
     setConfirm('')
     setCurrentPassword('')
@@ -124,11 +121,6 @@ export default function Admins({ currentUserId, currentUserEmail }: { currentUse
               <span>Email</span>
               <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="new-admin@example.com" autoComplete="off" />
             </label>
-            <label>
-              <span>Confirm email</span>
-              <input type="email" required value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} placeholder="Re-enter email address" autoComplete="off" />
-            </label>
-            <EmailMatch email={email} confirmEmail={confirmEmail} />
             <label>
               <span>Password</span>
               <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
