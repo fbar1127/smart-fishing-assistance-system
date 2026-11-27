@@ -119,9 +119,6 @@ export default function Dashboard() {
 
           <section className="card">
             <h2>Catches inside restricted zones</h2>
-            <p className="muted small hint-top">
-              Zone = the zone the phone found the fisher inside when the catch was logged (the same check that showed the warning).
-            </p>
             {data.in_zones.length === 0 ? <Empty text="No catches inside restricted zones in this range." /> : (
               <div className="table-wrap short">
                 <table>
