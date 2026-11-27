@@ -110,8 +110,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Shown when there is no GPS fix yet. Approximate center of Laguna de Bay. */
-private val LAGUNA_DE_BAY = GeoPoint(14.35, 121.25)
+/** Shown when there is no GPS fix yet. Approximate center of Lapu-Lapu City, Cebu. */
+private val LAPU_LAPU_CEBU = GeoPoint(10.3103, 123.9494)
 
 /** Ignore a cached last location older than this, so an old position never shows a wrong banner. */
 private const val MAX_LAST_LOCATION_AGE_MS = 2 * 60 * 1000L
@@ -397,8 +397,8 @@ private fun rememberMapView(): MapView {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            controller.setZoom(11.0)
-            controller.setCenter(LAGUNA_DE_BAY)
+            controller.setZoom(12.0)
+            controller.setCenter(LAPU_LAPU_CEBU)
             // Clip tiles and polygons to the view's own rectangle, also during drag/zoom animations.
             clipChildren = true
             outlineProvider = ViewOutlineProvider.BOUNDS
