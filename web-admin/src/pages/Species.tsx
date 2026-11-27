@@ -4,7 +4,7 @@ import { explainError, supabase } from '../supabase'
 // Conservation status (species_conservation.sql). Every species starts as not_set; admins set it only with a source.
 type Conservation = 'not_set' | 'vulnerable' | 'endangered' | 'critically_endangered'
 const conservationLabels: Record<Conservation, string> = {
-  not_set: 'Not set',
+  not_set: 'Not Listed',
   vulnerable: 'Vulnerable',
   endangered: 'Endangered',
   critically_endangered: 'Critically endangered',
@@ -172,7 +172,7 @@ export default function Species() {
                         <td>{s.advisory_type === 'invasive' ? <span className="tag red">invasive</span> : <span className="muted">none</span>}</td>
                         <td>{s.conservation_status && s.conservation_status !== 'not_set'
                           ? <span className="tag orange">{conservationLabels[s.conservation_status]}</span>
-                          : <span className="muted">not set</span>}</td>
+                          : <span className="muted">Not Listed</span>}</td>
                       </tr>
                     ))}
                   </tbody>
