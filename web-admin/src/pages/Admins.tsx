@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createIsolatedAuthClient, explainError, supabase, validatePassword } from '../supabase'
-import PasswordChecklist from './PasswordChecklist'
+import PasswordChecklist, { ConfirmMatch } from './PasswordChecklist'
 
 interface AdminRow {
   user_id: string
@@ -112,11 +112,12 @@ export default function Admins({ currentUserId }: { currentUserId: string }) {
               <span>Password</span>
               <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
             </label>
+            <PasswordChecklist password={password} />
             <label>
               <span>Confirm password</span>
               <input type="password" required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
             </label>
-            <PasswordChecklist password={password} confirm={confirm} />
+            <ConfirmMatch password={password} confirm={confirm} />
             {error && <div className="msg error" role="alert">{error}</div>}
             {notice && <div className="msg success" role="status">{notice}</div>}
             <button type="submit" className="block" disabled={busy}>{busy ? 'Creating…' : 'Create Admin Account'}</button>
