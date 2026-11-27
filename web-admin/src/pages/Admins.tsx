@@ -71,7 +71,10 @@ export default function Admins({ currentUserId, currentUserEmail }: { currentUse
       options: { emailRedirectTo: window.location.origin },
     })
 
-    let userId: string | null = signUpData.user?.id ?? null
+    // When Confirm Email is ON and the email already exists in auth.users, Supabase returns a user
+    // with an empty identities array and an obfuscated id; pass null so the RPC looks up the real id.
+    const existingAuthUser = signUpData.user?.identities?.length === 0
+    const userId: string | null = existingAuthUser ? null : (signUpData.user?.id ?? null)
     if (signUpError && !signUpError.message.toLowerCase().includes('already registered')) {
       setBusy(false)
       if (signUpError.message.toLowerCase().includes('signups not allowed')) {

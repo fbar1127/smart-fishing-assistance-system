@@ -213,6 +213,10 @@ begin
     raise exception 'Enter a valid email address.';
   end if;
 
+  -- If signUp returned an obfuscated id (existing auth user with Confirm Email on), look up the real id by email.
+  if v_user_id is not null and not exists (select 1 from auth.users where id = v_user_id) then
+    v_user_id := null;
+  end if;
   if v_user_id is null then
     select id into v_user_id from auth.users where lower(email) = v_email limit 1;
   end if;
