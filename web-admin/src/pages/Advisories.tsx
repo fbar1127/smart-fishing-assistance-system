@@ -268,7 +268,7 @@ export default function Advisories() {
   return (
     <>
       <h1>Advisories</h1>
-      <div className="split">
+      <div className={form ? 'split' : 'split single'}>
         <section className="card list">
           <div className="toolbar">
             <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Show">
@@ -285,7 +285,9 @@ export default function Advisories() {
           {loadError && <div className="msg error">{loadError}</div>}
           {!loading && !loadError && (
             <>
-              <p className="muted small">{shown.length} of {rows.length} advisories</p>
+              <p className="muted small">
+                {shown.length} of {rows.length} advisories{!form && ' · Click an advisory to edit it'}
+              </p>
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -295,7 +297,7 @@ export default function Advisories() {
                     {shown.map((a) => {
                       const st = statusOf(a, now)
                       return (
-                        <tr key={a.id} className={selectedId === a.id ? 'selected' : ''} onClick={() => open(a)}>
+                        <tr key={a.id} className={selectedId === a.id ? 'selected' : ''} onClick={() => (selectedId === a.id ? close() : open(a))}>
                           <td>{a.title}<div className="muted small">{typeLabel(a.advisory_type)}{a.authority && ` · ${a.authority}`}</div></td>
                           <td className="small">{zoneName(a.zone_id)}{a.species_id !== null && <div className="muted">{speciesName(a.species_id)}</div>}</td>
                           <td className="small">{period(a)}</td>
@@ -316,13 +318,13 @@ export default function Advisories() {
           </p>
         </section>
 
-        <section className="card editor">
-          {!form ? (
-            <p className="muted">Click an advisory to edit it, or click <b>New advisory</b>.</p>
-          ) : (
+        {form && (
+          <section className="card editor">
             <form onSubmit={save}>
-              <button type="button" className="link" onClick={close}>← Close</button>
-              <h2>{selected ? 'Edit advisory' : 'New advisory'}</h2>
+              <div className="editor-head">
+                <h2>{selected ? 'Edit advisory' : 'New advisory'}</h2>
+                <button type="button" className="secondary small" onClick={close} aria-label="Close edit panel">✕ Close</button>
+              </div>
 
               <label>Title<input value={form.title} onChange={(e) => set('title', e.target.value)} required /></label>
               <label>Message for fishers <span className="muted small">(plain language: what is not allowed, where, and until when)</span>
@@ -377,8 +379,8 @@ export default function Advisories() {
                 )}
               </div>
             </form>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </>
   )
