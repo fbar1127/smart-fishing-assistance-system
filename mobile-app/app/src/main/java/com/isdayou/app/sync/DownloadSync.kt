@@ -32,16 +32,20 @@ object DownloadSync {
 
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    /** Called at app start. If the phone is offline, WorkManager waits and runs it once a connection appears. */
+    /** Called at app start. Runs an immediate sync when online and schedules the 6-hour periodic check. */
     fun start(context: Context) {
-        val work = WorkManager.getInstance(context)
-        work.enqueueUniqueWork(
-            NOW, ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<DownloadSyncWorker>().setConstraints(online).build(),
-        )
-        work.enqueueUniquePeriodicWork(
+        now(context)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             PERIODIC, ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<DownloadSyncWorker>(6, TimeUnit.HOURS).setConstraints(online).build(),
+        )
+    }
+
+    /** Triggers an immediate sync (replacing any finished or queued one-shot sync) as soon as online. */
+    fun now(context: Context) {
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            NOW, ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<DownloadSyncWorker>().setConstraints(online).build(),
         )
     }
 

@@ -50,6 +50,7 @@ import com.isdayou.app.ml.SharedClassifier
 import com.isdayou.app.sync.DownloadSync
 import com.isdayou.app.sync.ReferenceDatabase
 import com.isdayou.app.sync.SpeciesRow
+import com.isdayou.app.sync.UploadSync
 import com.isdayou.app.ui.IdentifyScreen
 import com.isdayou.app.ui.LibraryScreen
 import com.isdayou.app.ui.WelcomeScreen
@@ -94,6 +95,13 @@ class MainActivity : ComponentActivity() {
             runCatching { zones.seedBundled() }   // a bad zones.geojson is reported on the Map tab
             zones.zones.collect { runCatching { ZoneAlerts.register(applicationContext) } }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Re-sync whenever the user returns to the app so recent admin portal edits arrive immediately.
+        DownloadSync.now(applicationContext)
+        lifecycleScope.launch { UploadSync.requestIfSharing(applicationContext) }
     }
 
     /** Draws behind the system bars (the top bar and bottom navigation pad themselves). */

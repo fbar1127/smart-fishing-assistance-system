@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,6 +40,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SmallFloatingActionButton
@@ -81,6 +83,7 @@ import com.isdayou.app.geo.ZoneCheck
 import com.isdayou.app.geo.ZoneRepository
 import com.isdayou.app.geo.ZoneShape
 import com.isdayou.app.sync.Advisory
+import com.isdayou.app.sync.DownloadSync
 import com.isdayou.app.sync.SyncState
 import com.isdayou.app.sync.SyncStatus
 import com.isdayou.app.ui.Advisories
@@ -182,9 +185,23 @@ fun MapScreen(repository: ZoneRepository) {
                 }
                 me == null -> StatusCard(Icons.Filled.LocationOn, MaterialTheme.colorScheme.surface,
                     MaterialTheme.colorScheme.onSurface, OceanBlue, "Finding your location…",
-                    "Turn on Location (GPS)") { ZoneAlertsSetup() }
+                    "Turn on Location (GPS)") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { DownloadSync.now(context) }) {
+                            Icon(Icons.Filled.Refresh, contentDescription = "Sync zones now", tint = Navy)
+                        }
+                        ZoneAlertsSetup()
+                    }
+                }
                 inside.isEmpty() -> StatusCard(Icons.Filled.CheckCircle, SafeGreenContainer, OnSafeGreen, SafeGreen,
-                    "Not in a restricted zone", updatedText()) { ZoneAlertsSetup() }
+                    "Not in a restricted zone", updatedText()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { DownloadSync.now(context) }) {
+                            Icon(Icons.Filled.Refresh, contentDescription = "Sync zones now", tint = OnSafeGreen)
+                        }
+                        ZoneAlertsSetup()
+                    }
+                }
                 else -> {
                     val first = inside.first()
                     val more = if (inside.size > 1) " (+${inside.size - 1} more)" else ""
@@ -299,7 +316,7 @@ private fun updatedText(): String {
         val pattern = if (time.toLocalDate() == LocalDate.now()) "h:mm a" else "MMM d, h:mm a"
         "Updated ${DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(time)}"
     } ?: "Using built-in zones"
-    return if (sync.lastError != null) "$updated · could not refresh, showing saved data" else updated
+    return if (sync.lastError != null) "$updated · sync error: ${sync.lastError}" else updated
 }
 
 /** Small "Legend" chip at the bottom left; tap to open or close the colour key. */
