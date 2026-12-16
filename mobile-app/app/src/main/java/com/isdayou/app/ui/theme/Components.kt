@@ -116,6 +116,54 @@ fun SectionLabel(text: String, color: Color = MaterialTheme.colorScheme.primary)
     Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = color)
 }
 
+/** Dark navy header banner for bottom sheets (zone details, species details). */
+@Composable
+fun SheetHeaderCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Navy,
+        contentColor = White,
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(
+            Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content,
+        )
+    }
+}
+
+/** A clean separated info card with a dark navy header badge and readable body text below it. */
+@Composable
+fun DetailBlock(title: String, text: String, small: Boolean = false) {
+    if (text.isBlank()) return
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(color = Navy, contentColor = White, shape = RoundedCornerShape(8.dp)) {
+                Text(
+                    title,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                text,
+                style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge,
+                color = if (small) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
 /**
  * Window insets for every bottom sheet: the status bar at the top (so a fully expanded sheet's drag handle and title
  * start below the clock and battery) and the navigation bar / keyboard at the bottom.

@@ -90,15 +90,17 @@ import com.isdayou.app.ui.Advisories
 import com.isdayou.app.ui.AdvisoryCard
 import com.isdayou.app.ui.advisoriesInEffect
 import com.isdayou.app.ui.theme.Badge
+import com.isdayou.app.ui.theme.DetailBlock
 import com.isdayou.app.ui.theme.Navy
 import com.isdayou.app.ui.theme.OceanBlue
 import com.isdayou.app.ui.theme.OnSafeGreen
 import com.isdayou.app.ui.theme.SafeGreen
 import com.isdayou.app.ui.theme.SafeGreenContainer
-import com.isdayou.app.ui.theme.SectionLabel
+import com.isdayou.app.ui.theme.SheetHeaderCard
 import com.isdayou.app.ui.theme.SheetInsets
 import com.isdayou.app.ui.theme.Space
 import com.isdayou.app.ui.theme.TouchTarget
+import com.isdayou.app.ui.theme.White
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -354,8 +356,8 @@ private fun LegendRow(color: Color, label: String) {
 private fun ZoneDetails(zone: Zone, advisories: List<Advisory>) {
     val active = ZoneCheck.isActiveOn(zone, LocalDate.now())
     Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(zone.name, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+        SheetHeaderCard {
+            Text(zone.name, style = MaterialTheme.typography.headlineSmall, color = White)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Badge(zoneTypeLabel(zone.zoneType), container = MaterialTheme.colorScheme.secondaryContainer,
                     content = MaterialTheme.colorScheme.onSecondaryContainer, icon = null)
@@ -366,18 +368,10 @@ private fun ZoneDetails(zone: Zone, advisories: List<Advisory>) {
                     container = MaterialTheme.colorScheme.surfaceVariant, content = MaterialTheme.colorScheme.onSurfaceVariant, icon = null)
             }
         }
-        if (zone.ruleText.isNotBlank()) Detail("Rule", zone.ruleText)
-        if (zone.authority.isNotBlank()) Detail("Authority", zone.authority)
-        activeDates(zone)?.let { Detail("Active dates", it) }
+        DetailBlock("Rule", zone.ruleText)
+        DetailBlock("Authority", zone.authority)
+        activeDates(zone)?.let { DetailBlock("Active dates", it) }
         advisories.forEach { AdvisoryCard(it) }
-    }
-}
-
-@Composable
-private fun Detail(title: String, text: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        SectionLabel(title)
-        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

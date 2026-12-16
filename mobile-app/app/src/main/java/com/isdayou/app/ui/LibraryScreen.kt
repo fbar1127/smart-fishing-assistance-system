@@ -56,12 +56,14 @@ import com.isdayou.app.data.Species
 import com.isdayou.app.data.SpeciesRepository
 import com.isdayou.app.sync.Advisory
 import com.isdayou.app.ui.theme.Badge
+import com.isdayou.app.ui.theme.DetailBlock
 import com.isdayou.app.ui.theme.ScreenTitle
-import com.isdayou.app.ui.theme.SectionLabel
+import com.isdayou.app.ui.theme.SheetHeaderCard
 import com.isdayou.app.ui.theme.SheetInsets
 import com.isdayou.app.ui.theme.Space
 import com.isdayou.app.ui.theme.ThreatOrange
 import com.isdayou.app.ui.theme.TouchTarget
+import com.isdayou.app.ui.theme.White
 
 /** Library filters. Laguna = species ids 0–30, Cebu = 31–44 (species.json `index`), Invasive = its advisory type. */
 private enum class LibraryFilter(val label: String, val matches: (Species) -> Boolean) {
@@ -213,21 +215,22 @@ private fun SpeciesDetails(s: Species, advisories: List<Advisory>) {
             .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(s.commonName, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+        SheetHeaderCard {
+            Text(s.commonName, style = MaterialTheme.typography.headlineSmall, color = White)
             if (s.scientificName.isNotBlank()) {
                 Text(s.scientificName, style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = White.copy(alpha = 0.85f))
             }
             if (s.localNames.isNotEmpty()) {
                 Text(
                     buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = White)) {
                             append("Local names: ")
                         }
                         append(s.localNames.joinToString())
                     },
                     style = MaterialTheme.typography.bodyMedium,
+                    color = White.copy(alpha = 0.9f),
                 )
             }
         }
@@ -244,19 +247,9 @@ private fun SpeciesDetails(s: Species, advisories: List<Advisory>) {
             }
         }
         advisories.forEach { AdvisoryCard(it) }
-        Section("Description", s.description)
-        Section("Habitat", s.habitat)
-        Section("Average size", s.averageSize)
-        Section("Source", s.source, small = true)
-    }
-}
-
-@Composable
-private fun Section(title: String, text: String, small: Boolean = false) {
-    if (text.isBlank()) return
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionLabel(title)
-        Text(text, style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge,
-            color = if (small) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+        DetailBlock("Description", s.description)
+        DetailBlock("Habitat", s.habitat)
+        DetailBlock("Average size", s.averageSize)
+        DetailBlock("Source", s.source, small = true)
     }
 }
